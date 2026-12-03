@@ -4,7 +4,7 @@ from compas.colors import Color
 from compas.geometry import Polyline
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 rng = Random(42)
 
 points = []

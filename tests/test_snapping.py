@@ -6,12 +6,14 @@ from compas.datastructures import Graph
 from compas.datastructures import Mesh
 from compas.geometry import Line
 from compas.geometry import Point
+from compas.geometry import Polyline
 from compas.geometry import Sphere
 from compas.geometry import Translation
 from compas.scene import SceneObject
 from compas_viewer.snapping import ProjectedPoint
 from compas_viewer.snapping import SnapKind
 from compas_viewer.snapping import SnapQuery
+from compas_viewer.snapping import _query_snaps
 from compas_viewer.snapping import query_snap
 from compas_viewer.snapping import query_snaps
 
@@ -85,6 +87,30 @@ def test_unsupported_line_does_not_compete_with_discrete_point():
     assert result is not None
     assert result.kind is SnapKind.POINT
     assert result.object_guid == point.guid
+
+
+def test_replacement_queries_line_endpoints_and_polyline_vertices_only():
+    line = SceneObject(Line([0, 0, 0], [10, 0, 0]), transformation=Translation.from_vector((1, 2, 3)))
+    polyline = SceneObject(Polyline([(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 0, 0)]))
+
+    def query(obj, xy):
+        return _query_snaps((obj,), xy, radius=1, project=orthographic, is_visible=None, include_viewport_points=True)
+
+    midpoint = query(line, (6, 2))
+    assert midpoint.winner is None
+    assert [snap.point for snap in midpoint.points] == [Point(1, 2, 3), Point(11, 2, 3)]
+    for parameter, xy in enumerate(((1, 2), (11, 2))):
+        snap = query(line, xy).winner
+        assert snap is not None and snap.kind is SnapKind.LINE_ENDPOINT and snap.component == parameter
+        anchor = snap.component_anchor()
+        assert anchor is not None and anchor.component_type == "line" and anchor.parameter == parameter
+
+    bend = query(polyline, (10, 0))
+    assert [snap.point for snap in bend.points] == list(polyline.item)
+    assert bend.winner is not None and bend.winner.kind is SnapKind.POLYLINE_VERTEX
+    assert not bend.winner.supports_association and bend.winner.component_anchor() is None
+    assert bend.winner.association_error is not None and "stable key" in bend.winner.association_error
+    assert query(polyline, (10, 5)).winner is None
 
 
 def test_nearest_candidate_wins_and_input_order_breaks_ties():

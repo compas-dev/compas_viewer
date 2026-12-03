@@ -59,8 +59,8 @@ def connected_viewer(*, results=()):
     viewer._config = Config()
     viewer._config.ui.appearance = "light"
     viewer._scene = scene
-    viewer._undo_transforms = []
-    viewer._redo_transforms = []
+    viewer._undo_edits = []
+    viewer._redo_edits = []
     viewer.running = False
     viewer.ui = SimpleNamespace(viewport=SimpleNamespace(renderer=renderer, update_overlays=Mock()), sidebar=Mock())  # type: ignore[assignment]
     viewer.state = ViewerState(viewer.config, scene.object, scene.annotation)
@@ -291,7 +291,7 @@ def test_transient_inspection_does_not_mutate_scene_selection_or_history():
     selected = scene.add(Sphere(1))
     viewer.state.selection.add(selected)
     history = TransformTransaction(before=(), after=())
-    viewer._undo_transforms.append(history)
+    viewer._undo_edits.append(history)
     before_objects = tuple(scene.objects)
 
     viewer.start_distance_inspection()
@@ -300,7 +300,7 @@ def test_transient_inspection_does_not_mutate_scene_selection_or_history():
 
     assert tuple(scene.objects) == before_objects
     assert viewer.state.selection.objects == (selected,)
-    assert viewer._undo_transforms == [history]
+    assert viewer._undo_edits == [history]
     inspection = viewer.state.measurement.completed_inspection
     assert inspection is not None
     assert inspection.distance == 5.0

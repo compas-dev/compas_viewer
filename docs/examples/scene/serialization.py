@@ -10,7 +10,7 @@ from compas.scene import Scene
 from compas.scene import TextAnnotation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 original = Box(1)
 translated = Box(1)
 

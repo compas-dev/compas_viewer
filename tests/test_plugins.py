@@ -53,10 +53,14 @@ def test_scene_plugin_registers_viewer_operations_without_replacing_types():
     assert set(SCENE_OPERATIONS["Viewer"][SceneAnnotation]) == {"draw", "clear"}
 
 
-def test_scene_attribute_plugin_is_lightweight():
+def test_scene_attribute_plugin_is_lightweight(monkeypatch):
+    from compas.scene import MeshObject
+    import compas_viewer.forms as viewer_forms
     import compas_viewer.plugins as viewer_plugins
 
+    monkeypatch.setattr(viewer_forms, "_CONTRIBUTIONS", {})
     assert viewer_plugins.register_scene_attribute_contributions() is None
+    assert viewer_forms._CONTRIBUTIONS["Viewer", MeshObject, "compas_viewer.mesh_colors"] == {"use_vertexcolors": None}
 
 
 def test_registration_is_triggered_when_other_contexts_already_exist():

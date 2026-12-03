@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 from typing import cast
 
 from PySide6.QtCore import QAbstractTableModel
@@ -19,6 +20,9 @@ from compas.scene import SceneItemNotBoundError
 from compas.scene import SceneObject
 
 from .container import Container
+
+if TYPE_CHECKING:
+    from compas_viewer.scene import ViewerScene
 
 
 @dataclass(frozen=True, slots=True)
@@ -368,7 +372,10 @@ class DatastructureAttributes(Container):
         return self._tables.get(widget) if widget is not None else None
 
     def _refresh_object(self, sceneobject: SceneObject) -> None:
-        render_object = self.scene.render_object(sceneobject)
+        if getattr(self.viewer, "_scene_display", None) is not None:
+            self.viewer.refresh_geometry((sceneobject,))
+            return
+        render_object = cast("ViewerScene", self.scene).render_object(sceneobject)
         render_object.refresh_data()
         render_object.update(update_data=True)
         self.viewer.renderer.update()

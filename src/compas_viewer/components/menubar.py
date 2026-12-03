@@ -84,7 +84,7 @@ class MenuBar(Component):
 
     """
 
-    def __init__(self, window: MainWindow) -> None:
+    def __init__(self, window: MainWindow, *, _contextual_delete: bool = True) -> None:
         super().__init__()
         self.widget = window.widget.menuBar()
         self._menus: list[QMenu] = []
@@ -95,7 +95,8 @@ class MenuBar(Component):
         self._escape_filter = _GlobalEscapeFilter(self._deselect_or_cancel, self.widget)
         self._delete_filter = _GlobalDeleteFilter(self._delete_from_focus, self.widget)
         self.viewer.app.installEventFilter(self._escape_filter)
-        self.viewer.app.installEventFilter(self._delete_filter)
+        if _contextual_delete:
+            self.viewer.app.installEventFilter(self._delete_filter)
         self.viewer.state.changed.connect(self._on_state_changed)
         self.load_items()
 
@@ -115,13 +116,39 @@ class MenuBar(Component):
         """Bind contextual menu enablement after sidebar construction."""
         self._sidebar = sidebar
         sidebar.widget.currentChanged.connect(self._update_delete_action)
-        self._update_delete_action()
+        if getattr(self.viewer, "_scene_document", None) is not None:
+            self._update_revision_actions()
+        else:
+            self._update_delete_action()
 
     def _update_delete_action(self, _index: int | None = None) -> None:
         """Enable menu deletion only for content domains that own deletion."""
-        enabled = self._sidebar.current_tab in {"Scene", "Annotations"}
+        enabled = not getattr(self.viewer, "_viewing_revision", False) and self._sidebar.current_tab in {"Scene", "Annotations"}
         for action in self._command_actions.get("viewer.delete_selected", ()):
             action.setEnabled(enabled)
+
+    def _update_revision_actions(self) -> None:
+        read_only = getattr(self.viewer, "_viewing_revision", False)
+        for identifier in (
+            "viewer.add_associative_distance_dimension",
+            "viewer.add_fixed_distance_dimension",
+            "viewer.add_geometry",
+            "viewer.add_scene_revision",
+            "viewer.clear_scene",
+            "viewer.isolate_selected",
+            "viewer.modify_selected",
+            "viewer.redo",
+            "viewer.show_all",
+            "viewer.undo",
+        ):
+            for action in self._command_actions.get(identifier, ()):
+                action.setEnabled(not read_only)
+        if getattr(self.viewer, "_scene_document", None) is not None:
+            for action in self._command_actions.get("viewer.save_scene", ()):
+                action.setText("Save Working Draft" if read_only else "Save Scene")
+            for action in self._command_actions.get("viewer.return_to_working_draft", ()):
+                action.setVisible(read_only)
+        self._update_delete_action()
 
     @property
     def items(self) -> list[UIItem]:
@@ -230,7 +257,7 @@ class MenuBar(Component):
         self._state_actions.clear()
         self.load_items()
         if hasattr(self, "_sidebar"):
-            self._update_delete_action()
+            self._update_revision_actions()
 
     def _on_state_changed(self, path: str, value: object) -> None:
         """Synchronize actions bound to a changed viewer-state path."""

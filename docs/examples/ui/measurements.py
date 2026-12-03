@@ -6,7 +6,7 @@ config = Config()
 config.measurement.unit = "m"
 config.measurement.precision = 2
 
-viewer = Viewer(config=config)
+viewer = Viewer(config=config, _standalone_viewport=True)
 
 mesh = Mesh.from_vertices_and_faces(
     [

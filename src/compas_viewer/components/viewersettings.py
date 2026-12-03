@@ -22,6 +22,7 @@ from PySide6.QtWidgets import QLineEdit
 from PySide6.QtWidgets import QPlainTextEdit
 from PySide6.QtWidgets import QScrollArea
 from PySide6.QtWidgets import QSizePolicy
+from PySide6.QtWidgets import QTabWidget
 from PySide6.QtWidgets import QTextEdit
 from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
@@ -161,25 +162,35 @@ class ViewerSettings(Base):
     def __init__(self, window: "MainWindow", viewport: "ViewPort") -> None:
         """Construct the hidden settings window and consume its item definitions."""
         self.viewport = viewport
+        self._released = False
         self.widget = _ViewerSettingsDialog(window.widget, self._release_resources)
         self.widget.setMinimumSize(420, 480)
 
         outer = QVBoxLayout(self.widget)
         outer.setContentsMargins(0, 0, 0, 0)
-        self.scroll = QScrollArea()
-        self.scroll.setWidgetResizable(True)
-        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
-        outer.addWidget(self.scroll)
-
-        self.content = QWidget()
-        self.layout = QVBoxLayout(self.content)
-        self.layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.layout.setContentsMargins(12, 12, 12, 12)
-        self.layout.setSpacing(14)
-        self.scroll.setWidget(self.content)
+        self.tabs = QTabWidget() if getattr(self.viewer, "_slice_viewport", None) is not None else None
+        self._section_pages: dict[SettingsSection, QScrollArea] = {}
+        if self.tabs is not None:
+            outer.addWidget(self.tabs)
+        else:
+            self.scroll, self.content, self.layout = self._scroll_page()
+            outer.addWidget(self.scroll)
         self.sections: dict[SettingsSection, tuple[QGroupBox, Component]] = {}
         self.load_items()
         self.widget.hide()
+
+    @staticmethod
+    def _scroll_page() -> tuple[QScrollArea, QWidget, QVBoxLayout]:
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        content = QWidget()
+        layout = QVBoxLayout(content)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(14)
+        scroll.setWidget(content)
+        return scroll, content, layout
 
     @property
     def items(self) -> list[UIItem]:
@@ -226,13 +237,19 @@ class ViewerSettings(Base):
         """
         if name in self.sections:
             raise ValueError(f"Viewer Settings section {name!r} already exists.")
-        group = QGroupBox(name)
+        group = QGroupBox(name if self.tabs is None else "")
         group.setObjectName("viewerSettingsSection")
         layout = QVBoxLayout(group)
         layout.setContentsMargins(6, 12, 6, 12)
         layout.addWidget(component.widget)
         self._fit_component(component)
-        self.layout.addWidget(group)
+        if self.tabs is None:
+            self.layout.addWidget(group)
+        else:
+            page, _, page_layout = self._scroll_page()
+            page_layout.addWidget(group)
+            self.tabs.addTab(page, name)
+            self._section_pages[name] = page
         self.sections[name] = (group, component)
         self._align_field_columns()
 
@@ -282,7 +299,10 @@ class ViewerSettings(Base):
             group, _component = self.sections[name]
         except KeyError:
             raise ValueError(f"Viewer Settings section {name!r} is not configured.") from None
-        self.scroll.ensureWidgetVisible(group)
+        if self.tabs is None:
+            self.scroll.ensureWidgetVisible(group)
+        else:
+            self.tabs.setCurrentWidget(self._section_pages[name])
         group.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def update(self) -> None:
@@ -295,6 +315,7 @@ class ViewerSettings(Base):
 
     def _release_resources(self) -> None:
         """Stop settings-bound watchers before their widgets are deleted."""
+        self._released = True
         for _group, component in self.sections.values():
             self._stop_watchers(component)
 

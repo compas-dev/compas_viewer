@@ -6,7 +6,7 @@ from compas.scene import PointAnchor
 from compas.scene import TextAnnotation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 viewer.scene.add_annotation(
     TextAnnotation(
         "Screen-sized annotation",

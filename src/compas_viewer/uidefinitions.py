@@ -2,6 +2,8 @@ from collections.abc import Callable
 from typing import Any
 from typing import TypedDict
 
+from compas.scene import SceneItemNotBoundError
+
 
 class UIItem(TypedDict, total=False):
     """Describe one setup-time menu, toolbar, sidebar, or settings item.
@@ -245,6 +247,15 @@ def default_menu_items() -> list[UIItem]:
     ]
 
 
+def _scene_item_type(obj: object) -> str:
+    """Label the represented item or an unresolved Scene reference."""
+    try:
+        item = getattr(obj, "item", obj)
+    except SceneItemNotBoundError:
+        return "Unresolved"
+    return type(item).__name__
+
+
 def default_sidebar_items() -> list[UIItem]:
     """Return the built-in sidebar composition.
 
@@ -259,7 +270,7 @@ def default_sidebar_items() -> list[UIItem]:
             "type": "SceneTree",
             "columns": [
                 {"title": "Name", "type": "label", "text": lambda obj: obj.name},
-                {"title": "Type", "type": "label", "text": lambda obj: type(getattr(obj, "item", obj)).__name__},
+                {"title": "Type", "type": "label", "text": _scene_item_type},
                 {"title": "Show", "type": "checkbox", "checked": lambda obj: obj.show, "action": lambda obj, checked: setattr(obj, "show", checked)},
             ],
         },

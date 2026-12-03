@@ -7,7 +7,7 @@ from compas.geometry import Scale
 from compas.geometry import Translation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 rng = Random(42)
 
 mesh = Mesh.from_obj(compas.get("faces.obj"))
@@ -21,11 +21,22 @@ facecolor = {face: Color(rng.random(), rng.random(), rng.random()) for face in m
 edgecolor = {edge: Color(rng.random(), rng.random(), rng.random()) for edge in mesh.edges()}
 vertexcolor = {vertex: Color(rng.random(), rng.random(), rng.random()) for vertex in mesh.vertices()}
 
-viewer.scene.add(mesh, name="mesh1", show_points=True, facecolor=facecolor, edgecolor=edgecolor, vertexcolor=vertexcolor, use_vertexcolors=True)
+viewer.scene.add(
+    mesh,
+    name="mesh1",
+    # show_points=True,
+    show_vertices=True,
+    facecolor=facecolor,
+    edgecolor=edgecolor,
+    vertexcolor=vertexcolor,
+    use_vertexcolors=True,
+)
+
 viewer.scene.add(
     mesh2,
     name="mesh2",
-    show_points=True,
+    # show_points=True,
+    show_vertices=True,
     facecolor=Color.red(),
     edgecolor=Color.green(),
     vertexcolor=Color.blue(),

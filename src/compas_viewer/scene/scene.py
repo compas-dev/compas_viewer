@@ -4,6 +4,8 @@ from random import randint
 from random import seed
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import Literal
+from typing import cast
 from uuid import UUID
 
 from compas.colors import Color
@@ -13,15 +15,20 @@ from compas.scene import SceneAnnotation
 from compas.scene import SceneNode
 from compas.scene import SceneObject
 
+from .collectionobject import Collection
+from .collectionobject import _add_collection
 from .sceneobject import ViewerSceneObject
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from compas.scene import ArrowAnnotation
     from compas.scene import DimensionStyle
     from compas.scene import DistanceDimension
     from compas.scene import DistanceDimensionLayout
     from compas.scene import TextAnnotation
     from compas_viewer import Viewer
+    from compas_viewer.renderer import Renderer
 
     from .annotationobject import WorldAnnotationRenderObject
 
@@ -58,6 +65,127 @@ def instance_colors_generator(i: int = 0) -> Generator[tuple[int, int, int], Non
         b = n - r * dim**2 - g * dim
 
         yield (r, g, b)
+
+
+def _legacy_add_options(
+    item: Data,
+    content_color: "Callable[[Literal['point', 'line', 'surface']], Color] | None",
+    /,
+    show: bool = True,
+    show_points: bool | None = None,
+    show_lines: bool | None = None,
+    show_faces: bool | None = None,
+    vertexcolor: Color | dict[Any, Color] | None = None,
+    pointcolor: Color | dict[Any, Color] | None = None,
+    linecolor: Color | dict[Any, Color] | None = None,
+    facecolor: Color | dict[Any, Color] | None = None,
+    surfacecolor: Color | dict[Any, Color] | None = None,
+    linewidth: float | None = None,
+    pointsize: float | None = None,
+    opacity: float | None = None,
+    hide_coplanaredges: bool | None = None,
+    use_vertexcolors: bool | None = None,
+    v: int | None = None,
+    u: int | None = None,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    """Translate Viewer presentation aliases to the item's Core scene state."""
+    from compas.datastructures import Graph
+    from compas.datastructures import Mesh
+    from compas.datastructures import VolMesh
+    from compas.geometry import Point
+    from compas.geometry import Pointcloud
+
+    from .bufferobject import BufferGeometry
+
+    edgecolor = kwargs.pop("edgecolor", linecolor)
+    base_color = kwargs.get("color")
+    defaults = content_color if callable(content_color) and base_color is None and not isinstance(item, SceneObject) else None
+    default_point = defaults("point") if defaults is not None else None
+    default_line = defaults("line") if defaults is not None else None
+    default_surface = defaults("surface") if defaults is not None else None
+    if isinstance(item, (Point, Pointcloud)) and show_points is None:
+        show_points = True
+    if isinstance(item, BufferGeometry):
+        show_points = item.points is not None if show_points is None else show_points
+        show_lines = item.edges is not None if show_lines is None else show_lines
+        show_faces = item.triangles is not None if show_faces is None else show_faces
+    options = {"show": show, **kwargs}
+    if opacity is not None:
+        options["opacity"] = opacity
+    if isinstance(item, Mesh):
+        options.update(
+            {
+                key: value
+                for key, value in {
+                    "show_vertices": show_points,
+                    "show_edges": show_lines,
+                    "show_faces": show_faces,
+                    "vertexcolor": vertexcolor if vertexcolor is not None else pointcolor if pointcolor is not None else default_point,
+                    "edgecolor": edgecolor if edgecolor is not None else default_line,
+                    "facecolor": facecolor if facecolor is not None else default_surface,
+                    "vertexsize": pointsize,
+                    "edgewidth": linewidth,
+                    "hide_coplanaredges": hide_coplanaredges,
+                    "use_vertexcolors": use_vertexcolors,
+                }.items()
+                if value is not None
+            }
+        )
+    elif isinstance(item, Graph):
+        options.update(
+            {
+                key: value
+                for key, value in {
+                    "show_nodes": show_points,
+                    "show_edges": show_lines,
+                    "nodecolor": pointcolor if pointcolor is not None else default_point,
+                    "edgecolor": linecolor if linecolor is not None else default_line,
+                    "nodesize": pointsize,
+                    "edgewidth": linewidth,
+                }.items()
+                if value is not None
+            }
+        )
+    elif isinstance(item, VolMesh):
+        options.update(
+            {
+                key: value
+                for key, value in {
+                    "show_vertices": show_points,
+                    "show_edges": show_lines,
+                    "show_faces": show_faces,
+                    "vertexcolor": vertexcolor if vertexcolor is not None else pointcolor if pointcolor is not None else default_point,
+                    "edgecolor": edgecolor if edgecolor is not None else default_line,
+                    "facecolor": facecolor if facecolor is not None else default_surface,
+                    "cellcolor": kwargs.get("cellcolor", default_surface),
+                    "vertexsize": pointsize,
+                    "edgewidth": linewidth,
+                }.items()
+                if value is not None
+            }
+        )
+    else:
+        options.update(
+            {
+                key: value
+                for key, value in {
+                    "show_points": show_points,
+                    "show_lines": show_lines,
+                    "show_surfaces": show_faces,
+                    "pointcolor": pointcolor if pointcolor is not None else default_point,
+                    "linecolor": linecolor if linecolor is not None else default_line,
+                    "surfacecolor": surfacecolor if surfacecolor is not None else facecolor if facecolor is not None else default_surface,
+                    "linewidth": linewidth,
+                    "pointsize": pointsize,
+                    "u": u,
+                    "v": v,
+                }.items()
+                if value is not None
+            }
+        )
+
+    return options
 
 
 class ViewerScene(Scene):
@@ -266,137 +394,28 @@ class ViewerScene(Scene):
             The scene object.
 
         """
-        from compas.datastructures import Graph
-        from compas.datastructures import Mesh
-        from compas.datastructures import VolMesh
-        from compas.geometry import Point
-        from compas.geometry import Pointcloud
-
-        from .bufferobject import BufferGeometry
-        from .collectionobject import Collection
-
+        options: dict[str, Any] = dict(
+            show=show,
+            show_points=show_points,
+            show_lines=show_lines,
+            show_faces=show_faces,
+            vertexcolor=vertexcolor,
+            pointcolor=pointcolor,
+            linecolor=linecolor,
+            facecolor=facecolor,
+            surfacecolor=surfacecolor,
+            linewidth=linewidth,
+            pointsize=pointsize,
+            opacity=opacity,
+            hide_coplanaredges=hide_coplanaredges,
+            use_vertexcolors=use_vertexcolors,
+            v=v,
+            u=u,
+            **kwargs,
+        )
         if isinstance(item, Collection):
-            collection_options = dict(kwargs)
-            name = collection_options.pop("name", None) or item.name or "Collection"
-            transformation = collection_options.pop("transformation", None)
-            color = collection_options.get("color")
-            group_options = {"show": show, "transformation": transformation}
-            if color is not None:
-                group_options["color"] = color
-            if opacity is not None:
-                group_options["opacity"] = opacity
-            group = self.add_group(name=name, parent=parent, **group_options)
-            for child in item.items:
-                self.add(
-                    child,
-                    parent=group,
-                    show=show,
-                    show_points=show_points,
-                    show_lines=show_lines,
-                    show_faces=show_faces,
-                    vertexcolor=vertexcolor,
-                    pointcolor=pointcolor,
-                    linecolor=linecolor,
-                    facecolor=facecolor,
-                    surfacecolor=surfacecolor,
-                    linewidth=linewidth,
-                    pointsize=pointsize,
-                    opacity=opacity,
-                    hide_coplanaredges=hide_coplanaredges,
-                    use_vertexcolors=use_vertexcolors,
-                    v=v,
-                    u=u,
-                    **collection_options,
-                )
-            return group
-
-        edgecolor = kwargs.pop("edgecolor", linecolor)
-        base_color = kwargs.get("color")
-        content_color: Any = getattr(self._viewer, "_content_color", None)
-        use_viewer_defaults = callable(content_color) and base_color is None and not isinstance(item, SceneObject)
-        default_point = content_color("point") if use_viewer_defaults else None
-        default_line = content_color("line") if use_viewer_defaults else None
-        default_surface = content_color("surface") if use_viewer_defaults else None
-        if isinstance(item, (Point, Pointcloud)) and show_points is None:
-            show_points = True
-        if isinstance(item, BufferGeometry):
-            show_points = item.points is not None if show_points is None else show_points
-            show_lines = item.edges is not None if show_lines is None else show_lines
-            show_faces = item.triangles is not None if show_faces is None else show_faces
-        options = {"show": show, **kwargs}
-        if opacity is not None:
-            options["opacity"] = opacity
-        if isinstance(item, Mesh):
-            options.update(
-                {
-                    key: value
-                    for key, value in {
-                        "show_vertices": show_points,
-                        "show_edges": show_lines,
-                        "show_faces": show_faces,
-                        "vertexcolor": vertexcolor if vertexcolor is not None else pointcolor if pointcolor is not None else default_point,
-                        "edgecolor": edgecolor if edgecolor is not None else default_line,
-                        "facecolor": facecolor if facecolor is not None else default_surface,
-                        "vertexsize": pointsize,
-                        "edgewidth": linewidth,
-                        "hide_coplanaredges": hide_coplanaredges,
-                        "use_vertexcolors": use_vertexcolors,
-                    }.items()
-                    if value is not None
-                }
-            )
-        elif isinstance(item, Graph):
-            options.update(
-                {
-                    key: value
-                    for key, value in {
-                        "show_nodes": show_points,
-                        "show_edges": show_lines,
-                        "nodecolor": pointcolor if pointcolor is not None else default_point,
-                        "edgecolor": linecolor if linecolor is not None else default_line,
-                        "nodesize": pointsize,
-                        "edgewidth": linewidth,
-                    }.items()
-                    if value is not None
-                }
-            )
-        elif isinstance(item, VolMesh):
-            options.update(
-                {
-                    key: value
-                    for key, value in {
-                        "show_vertices": show_points,
-                        "show_edges": show_lines,
-                        "show_faces": show_faces,
-                        "vertexcolor": vertexcolor if vertexcolor is not None else pointcolor if pointcolor is not None else default_point,
-                        "edgecolor": edgecolor if edgecolor is not None else default_line,
-                        "facecolor": facecolor if facecolor is not None else default_surface,
-                        "cellcolor": kwargs.get("cellcolor", default_surface),
-                        "vertexsize": pointsize,
-                        "edgewidth": linewidth,
-                    }.items()
-                    if value is not None
-                }
-            )
-        else:
-            options.update(
-                {
-                    key: value
-                    for key, value in {
-                        "show_points": show_points,
-                        "show_lines": show_lines,
-                        "show_surfaces": show_faces,
-                        "pointcolor": pointcolor if pointcolor is not None else default_point,
-                        "linecolor": linecolor if linecolor is not None else default_line,
-                        "surfacecolor": surfacecolor if surfacecolor is not None else facecolor if facecolor is not None else default_surface,
-                        "linewidth": linewidth,
-                        "pointsize": pointsize,
-                        "u": u,
-                        "v": v,
-                    }.items()
-                    if value is not None
-                }
-            )
+            return _add_collection(self, item, parent, options)
+        options = _legacy_add_options(item, getattr(self._viewer, "_content_color", None), **options)
 
         self._defer_data_refresh += 1
         try:
@@ -405,7 +424,7 @@ class ViewerScene(Scene):
             self._defer_data_refresh -= 1
 
         if self._viewer is not None and self._viewer.running:
-            self._viewer.renderer.rebuild_buffers()
+            cast("Renderer", self._viewer.renderer).rebuild_buffers()
             self._viewer.renderer.update()
             self._viewer.ui.sidebar.update()
 
@@ -559,11 +578,11 @@ class ViewerScene(Scene):
 
         selection_changed = False
         if self._viewer is not None:
-            clear_history = getattr(self._viewer, "_clear_transform_history", None)
+            clear_history = getattr(self._viewer, "_clear_edit_history", None)
             if clear_history is not None:
                 clear_history()
             if self._viewer.running and rebuild_buffers:
-                self._viewer.renderer.rebuild_buffers()
+                cast("Renderer", self._viewer.renderer).rebuild_buffers()
             if cleanup_selection:
                 selection_changed = self._viewer.state.selection.remove(*removed_objects)
 
@@ -603,12 +622,12 @@ class ViewerScene(Scene):
 
         if clear_scene and self._viewer is not None:
             self._viewer.cancel_measurement()
-            clear_history = getattr(self._viewer, "_clear_transform_history", None)
+            clear_history = getattr(self._viewer, "_clear_edit_history", None)
             if clear_history is not None:
                 clear_history()
             annotation_selection_changed = self._viewer.state.annotation_selection.clear()
             if self._viewer.running:
-                self._viewer.renderer.rebuild_buffers()
+                cast("Renderer", self._viewer.renderer).rebuild_buffers()
             selection_changed = self._viewer.state.selection.clear()
             if selection_changed or annotation_selection_changed:
                 self._refresh_data_domain()

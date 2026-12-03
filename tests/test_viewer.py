@@ -321,8 +321,8 @@ def test_replacing_running_scene_balances_context_for_cleanup_and_initialization
     viewer = object.__new__(Viewer)
     viewer.running = False
     viewer._config = Config()
-    viewer._undo_transforms = []
-    viewer._redo_transforms = []
+    viewer._undo_edits = []
+    viewer._redo_edits = []
     old_scene = ViewerScene()
     old_scene.attach(viewer)
     viewer._scene = old_scene
@@ -409,6 +409,7 @@ def test_ui_init_applies_configured_startup_window_mode(fullscreen):
         viewer=SimpleNamespace(config=SimpleNamespace(window=SimpleNamespace(width=900, height=600, fullscreen=fullscreen))),
         window=SimpleNamespace(widget=window, resize=lambda width, height: size.append((width, height))),
         sidebar=SimpleNamespace(update=lambda: sidebar_updates.append(True)),
+        _settings=SimpleNamespace(_released=False),
     )
 
     UI.init(ui)

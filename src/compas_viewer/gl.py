@@ -49,6 +49,17 @@ type FloatBufferData = Sequence[float] | NDArray[floating[Any]]
 type IndexBufferData = Sequence[int] | NDArray[integer[Any]]
 
 
+def _make_buffer(target: int, size: int, data: ct.Array | NDArray, access: int) -> int:
+    buffer = GL.glGenBuffers(1)
+    try:
+        GL.glBindBuffer(target, buffer)
+        GL.glBufferData(target, size, data, access)
+    except BaseException:
+        GL.glDeleteBuffers(1, [buffer])
+        raise
+    return buffer
+
+
 def make_vertex_buffer(data: FloatBufferData, dynamic: bool = False) -> int:
     """Make a vertex buffer from the given data.
 
@@ -68,10 +79,8 @@ def make_vertex_buffer(data: FloatBufferData, dynamic: bool = False) -> int:
     access = GL.GL_DYNAMIC_DRAW if dynamic else GL.GL_STATIC_DRAW
     n = len(data)
     size = n * ct.sizeof(ct.c_float)
-    vbo = GL.glGenBuffers(1)
     c_data = (ct.c_float * n)(*data)
-    GL.glBindBuffer(GL.GL_ARRAY_BUFFER, vbo)
-    GL.glBufferData(GL.GL_ARRAY_BUFFER, size, c_data, access)
+    vbo = _make_buffer(GL.GL_ARRAY_BUFFER, size, c_data, access)
     GL.glBindBuffer(GL.GL_ARRAY_BUFFER, 0)
     return vbo
 
@@ -95,10 +104,8 @@ def make_index_buffer(data: IndexBufferData, dynamic: bool = False) -> int:
     access = GL.GL_DYNAMIC_DRAW if dynamic else GL.GL_STATIC_DRAW
     n = len(data)
     size = n * ct.sizeof(ct.c_uint)
-    vbo = GL.glGenBuffers(1)
     c_data = (ct.c_int * n)(*data)
-    GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, vbo)
-    GL.glBufferData(GL.GL_ELEMENT_ARRAY_BUFFER, size, c_data, access)
+    vbo = _make_buffer(GL.GL_ELEMENT_ARRAY_BUFFER, size, c_data, access)
     GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, 0)
     return vbo
 
@@ -143,7 +150,7 @@ def update_index_buffer(data: IndexBufferData, buffer: int) -> None:
     GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, 0)
 
 
-def make_texture_buffer(data: NDArray[floating], internal_format: int = GL.GL_RGBA32F) -> int:
+def make_texture_buffer(data: NDArray[floating], internal_format: int = GL.GL_RGBA32F) -> tuple[int, int]:
     """Make a texture buffer from the given data.
 
     Parameters
@@ -155,42 +162,49 @@ def make_texture_buffer(data: NDArray[floating], internal_format: int = GL.GL_RG
 
     Returns
     -------
-    int
-        The texture ID.
+    tuple[int, int]
+        The texture and its backing buffer IDs. Release both with
+        `delete_texture_buffer()`.
 
     """
-    # Create buffer
-    buffer = GL.glGenBuffers(1)
-    GL.glBindBuffer(GL.GL_TEXTURE_BUFFER, buffer)
+    buffer = _make_buffer(GL.GL_TEXTURE_BUFFER, data.nbytes, data, GL.GL_STATIC_DRAW)
+    texture = 0
+    try:
+        texture = GL.glGenTextures(1)
+        GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
+        GL.glTexBuffer(GL.GL_TEXTURE_BUFFER, internal_format, buffer)
+    except BaseException:
+        if texture:
+            GL.glDeleteTextures(1, [texture])
+        GL.glDeleteBuffers(1, [buffer])
+        raise
+    return texture, buffer
 
-    GL.glBufferData(GL.GL_TEXTURE_BUFFER, data.nbytes, data, GL.GL_STATIC_DRAW)
 
-    # Create texture
-    texture = GL.glGenTextures(1)
-    GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
-    GL.glTexBuffer(GL.GL_TEXTURE_BUFFER, internal_format, buffer)
-
-    return texture
+def delete_texture_buffer(texture: int, buffer: int) -> None:
+    """Delete the texture and buffer IDs returned by `make_texture_buffer()`."""
+    GL.glDeleteTextures(1, [texture])
+    GL.glDeleteBuffers(1, [buffer])
 
 
-def update_texture_buffer(data: NDArray[floating], texture: int, offset: int = 0) -> None:
+def update_texture_buffer(data: NDArray[floating], buffer: int, offset: int = 0) -> None:
     """Update a texture buffer with new data.
 
     Parameters
     ----------
     data
         A numpy array of floats.
-    texture
-        The texture ID.
+    buffer
+        The backing buffer ID returned by `make_texture_buffer()`.
     offset
         Byte offset into the buffer where the update should start.
 
     """
-    GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
-    buffer = GL.glGetTexLevelParameteriv(GL.GL_TEXTURE_BUFFER, 0, GL.GL_TEXTURE_BUFFER_DATA_STORE_BINDING)
     GL.glBindBuffer(GL.GL_TEXTURE_BUFFER, buffer)
-    GL.glBufferSubData(GL.GL_TEXTURE_BUFFER, offset, data.nbytes, data)
-    GL.glBindBuffer(GL.GL_TEXTURE_BUFFER, 0)
+    try:
+        GL.glBufferSubData(GL.GL_TEXTURE_BUFFER, offset, data.nbytes, data)
+    finally:
+        GL.glBindBuffer(GL.GL_TEXTURE_BUFFER, 0)
 
 
 class OffscreenBufferContext:

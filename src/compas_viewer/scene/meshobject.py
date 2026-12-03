@@ -1,13 +1,19 @@
+from typing import TYPE_CHECKING
 from typing import Any
 from typing import cast
 
 from compas.colors import Color
+from compas.colors import ColorDict
 from compas.geometry import centroid_points
 from compas.geometry import is_coplanar
 from compas.itertools import pairwise
 
 from .sceneobject import ShaderDataType
 from .sceneobject import ViewerSceneObject
+
+if TYPE_CHECKING:
+    from compas.scene import MeshObject as CoreMeshObject
+
 
 ColorDictValueType = dict[Any, Color] | Color | None
 
@@ -39,233 +45,163 @@ class MeshObject(ViewerSceneObject):
 
     """
 
+    sceneobject: "CoreMeshObject"
+
     @property
-    def pointcolor(self) -> Color:
-        return cast(Color, self.vertexcolor)
+    def pointcolor(self) -> ColorDict:
+        """Colors defined on the stable scene object for mesh vertices."""
+        return cast(ColorDict, self.sceneobject.vertexcolor)
 
     @pointcolor.setter
     def pointcolor(self, color: Color) -> None:
-        self.vertexcolor = color
+        self.sceneobject.vertexcolor = color
 
     @property
-    def linecolor(self) -> Color:
-        return cast(Color, self.edgecolor)
+    def linecolor(self) -> ColorDict:
+        """Colors defined on the stable scene object for mesh edges."""
+        return cast(ColorDict, self.sceneobject.edgecolor)
 
     @linecolor.setter
     def linecolor(self, color: Color) -> None:
-        self.edgecolor = color
+        self.sceneobject.edgecolor = color
 
     @property
     def show_points(self) -> bool:
-        return self.show_vertices
+        """Whether the mesh vertex channel is visible."""
+        return bool(self.sceneobject.show_vertices)
 
     @show_points.setter
     def show_points(self, show: bool) -> None:
-        self.show_vertices = show
+        self.sceneobject.show_vertices = show
 
     @property
     def show_lines(self) -> bool:
-        return self.show_edges
+        """Whether the mesh edge channel is visible."""
+        return bool(self.sceneobject.show_edges)
 
     @show_lines.setter
     def show_lines(self, show: bool) -> None:
-        self.show_edges = show
+        self.sceneobject.show_edges = show
+
+    @property
+    def show_faces(self) -> bool:
+        """Whether the mesh face channel is visible."""
+        return bool(self.sceneobject.show_faces)
+
+    @show_faces.setter
+    def show_faces(self, show: bool) -> None:
+        self.sceneobject.show_faces = show
 
     @property
     def pointsize(self) -> float:
-        return self.vertexsize
+        """Size configured on the stable scene object for mesh vertices."""
+        return self.sceneobject.vertexsize
 
     @pointsize.setter
     def pointsize(self, size: float) -> None:
-        self.vertexsize = size
+        self.sceneobject.vertexsize = size
 
     @property
     def linewidth(self) -> float:
-        return self.edgewidth
+        """Width configured on the stable scene object for mesh edges."""
+        return self.sceneobject.edgewidth
 
     @linewidth.setter
     def linewidth(self, size: float) -> None:
-        self.edgewidth = size
+        self.sceneobject.edgewidth = size
 
     def _read_points_data(self) -> ShaderDataType:
+        sceneobject = self.sceneobject
+        mesh = sceneobject.mesh
         positions = []
         colors = []
         elements = []
         i = 0
 
-        for vertex in self.mesh.vertices():
-            positions.append(self.mesh.vertex_coordinates(vertex))
-            colors.append(self.vertexcolor[vertex])
+        vertexcolors = self.pointcolor
+        for vertex in mesh.vertices():
+            positions.append(mesh.vertex_coordinates(vertex))
+            colors.append(vertexcolors[vertex])
             elements.append([i])
             i += 1
         return positions, colors, elements
 
-    def _read_lines_data(self) -> ShaderDataType:
+    def _read_lines_data(self, vertex_keys: list[int] | None = None) -> ShaderDataType:
+        sceneobject = self.sceneobject
+        mesh = sceneobject.mesh
         positions = []
         colors = []
         elements = []
         i = 0
 
-        edgecolors = cast(dict[tuple[Any, Any], Color], self.edgecolor)
-        for u, v in self.mesh.edges():
+        edgecolors = self.linecolor
+        for u, v in mesh.edges():
             color = edgecolors[(u, v)]
-            if self.hide_coplanaredges:
+            if sceneobject.hide_coplanaredges:
                 # hide the edge if neighbor faces are coplanar
-                fkeys = self.mesh.edge_faces((u, v))
-                if not self.mesh.is_edge_on_boundary((u, v)):
+                fkeys = mesh.edge_faces((u, v))
+                if not mesh.is_edge_on_boundary((u, v)):
                     fkey1, fkey2 = fkeys
                     if fkey1 is None or fkey2 is None:
                         continue
                     ps = [
-                        self.mesh.face_center(fkey1),
-                        self.mesh.face_center(fkey2),
-                        *self.mesh.edge_coordinates((u, v)),
+                        mesh.face_center(fkey1),
+                        mesh.face_center(fkey2),
+                        *mesh.edge_coordinates((u, v)),
                     ]
                     if is_coplanar(ps, tol=1e-5):
                         continue
-            positions.append(self.mesh.vertex_coordinates(u))
-            positions.append(self.mesh.vertex_coordinates(v))
+            positions.append(mesh.vertex_coordinates(u))
+            positions.append(mesh.vertex_coordinates(v))
+            if vertex_keys is not None:
+                vertex_keys.extend((u, v))
             colors.append(color)
             colors.append(color)
             elements.append([i + 0, i + 1])
             i += 2
         return positions, colors, elements
 
-    def _read_frontfaces_data(self) -> ShaderDataType:
+    def _read_frontfaces_data(self, vertex_keys: list[int] | None = None) -> ShaderDataType:
+        return self._read_faces_data(reverse=False, vertex_keys=vertex_keys)
+
+    def _read_backfaces_data(self, vertex_keys: list[int] | None = None) -> ShaderDataType:
+        return self._read_faces_data(reverse=True, vertex_keys=vertex_keys)
+
+    def _read_faces_data(self, *, reverse: bool, vertex_keys: list[int] | None) -> ShaderDataType:
+        sceneobject = self.sceneobject
+        mesh = sceneobject.mesh
         positions = []
         colors = []
         elements = []
-        i = 0
 
-        for face in self.mesh.faces():
-            vertices = self.mesh.face_vertices(face)
-            color = self.facecolor[face]
+        vertexcolors = self.pointcolor
+        facecolors = cast(ColorDict, sceneobject.facecolor)
+        for face in mesh.faces():
+            vertices = mesh.face_vertices(face)
+            if reverse:
+                vertices = vertices[::-1]
+            points = [mesh.vertex_coordinates(vertex) for vertex in vertices]
             if len(vertices) == 3:
-                a, b, c = vertices
-                positions.append(self.mesh.vertex_coordinates(a))
-                positions.append(self.mesh.vertex_coordinates(b))
-                positions.append(self.mesh.vertex_coordinates(c))
-                if self.use_vertexcolors:
-                    colors.append(self.vertexcolor[a])
-                    colors.append(self.vertexcolor[b])
-                    colors.append(self.vertexcolor[c])
-                else:
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                elements.append([i + 0, i + 1, i + 2])
-                i += 3
+                triangles = [tuple(points)]
+                rows = vertices
             elif len(vertices) == 4:
-                a, b, c, d = vertices
-                positions.append(self.mesh.vertex_coordinates(a))
-                positions.append(self.mesh.vertex_coordinates(b))
-                positions.append(self.mesh.vertex_coordinates(c))
-                positions.append(self.mesh.vertex_coordinates(a))
-                positions.append(self.mesh.vertex_coordinates(c))
-                positions.append(self.mesh.vertex_coordinates(d))
-                if self.use_vertexcolors:
-                    colors.append(self.vertexcolor[a])
-                    colors.append(self.vertexcolor[b])
-                    colors.append(self.vertexcolor[c])
-                    colors.append(self.vertexcolor[a])
-                    colors.append(self.vertexcolor[c])
-                    colors.append(self.vertexcolor[d])
-                else:
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                elements.append([i + 0, i + 1, i + 2])
-                elements.append([i + 3, i + 4, i + 5])
-                i += 6
+                a, b, c, d = points
+                triangles = [(a, b, c), (a, c, d)]
+                u, v, w, x = vertices
+                rows = [u, v, w, u, w, x]
             else:
-                points = [self.mesh.vertex_coordinates(vertex) for vertex in vertices]
-                c = centroid_points(points)
-                for a, b in pairwise(points + points[:1]):
-                    positions.append(a)
-                    positions.append(b)
-                    positions.append(c)
-                    if self.use_vertexcolors:
-                        colors.append(self.vertexcolor[vertices[0]])
-                        colors.append(self.vertexcolor[vertices[1]])
-                        colors.append(self.vertexcolor[vertices[2]])
-                    else:
-                        colors.append(color)
-                        colors.append(color)
-                        colors.append(color)
-                    elements.append([i + 0, i + 1, i + 2])
-                    i += 3
+                center = centroid_points(points)
+                triangles = [(a, b, center) for a, b in pairwise(points + points[:1])]
+                rows = vertices[:3] * len(triangles)
 
-        return positions, colors, elements
+            if vertex_keys is not None:
+                vertex_keys.extend(rows)
+            colors.extend([vertexcolors[key] for key in rows] if sceneobject.use_vertexcolors else [facecolors[face]] * len(rows))
+            for triangle in triangles:
+                i = len(positions)
+                positions.extend(triangle)
+                elements.append([i, i + 1, i + 2])
 
-    def _read_backfaces_data(self) -> ShaderDataType:
-        positions = []
-        colors = []
-        elements = []
-        i = 0
-
-        for face in self.mesh.faces():
-            vertices = self.mesh.face_vertices(face)[::-1]
-            color = self.facecolor[face]
-            if len(vertices) == 3:
-                a, b, c = vertices
-                positions.append(self.mesh.vertex_coordinates(a))
-                positions.append(self.mesh.vertex_coordinates(b))
-                positions.append(self.mesh.vertex_coordinates(c))
-                if self.use_vertexcolors:
-                    colors.append(self.vertexcolor[a])
-                    colors.append(self.vertexcolor[b])
-                    colors.append(self.vertexcolor[c])
-                else:
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                elements.append([i + 0, i + 1, i + 2])
-                i += 3
-            elif len(vertices) == 4:
-                a, b, c, d = vertices
-                positions.append(self.mesh.vertex_coordinates(a))
-                positions.append(self.mesh.vertex_coordinates(b))
-                positions.append(self.mesh.vertex_coordinates(c))
-                positions.append(self.mesh.vertex_coordinates(a))
-                positions.append(self.mesh.vertex_coordinates(c))
-                positions.append(self.mesh.vertex_coordinates(d))
-                if self.use_vertexcolors:
-                    colors.append(self.vertexcolor[a])
-                    colors.append(self.vertexcolor[b])
-                    colors.append(self.vertexcolor[c])
-                    colors.append(self.vertexcolor[a])
-                    colors.append(self.vertexcolor[c])
-                    colors.append(self.vertexcolor[d])
-                else:
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                    colors.append(color)
-                elements.append([i + 0, i + 1, i + 2])
-                elements.append([i + 3, i + 4, i + 5])
-                i += 6
-            else:
-                points = [self.mesh.vertex_coordinates(vertex) for vertex in vertices]
-                c = centroid_points(points)
-                for a, b in pairwise(points + points[:1]):
-                    positions.append(a)
-                    positions.append(b)
-                    positions.append(c)
-                    if self.use_vertexcolors:
-                        colors.append(self.vertexcolor[vertices[0]])
-                        colors.append(self.vertexcolor[vertices[1]])
-                        colors.append(self.vertexcolor[vertices[2]])
-                    else:
-                        colors.append(color)
-                        colors.append(color)
-                        colors.append(color)
-                    elements.append([i + 0, i + 1, i + 2])
-                    i += 3
         return positions, colors, elements
 
     def draw_vertices(self) -> list[object]:

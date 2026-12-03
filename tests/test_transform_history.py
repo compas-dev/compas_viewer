@@ -1,9 +1,11 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
+from unittest.mock import patch
 from math import pi
 
 import pytest
 
+from compas.datastructures import Mesh
 from compas.geometry import Rotation
 from compas.geometry import Scale
 from compas.geometry import Sphere
@@ -29,8 +31,8 @@ def connected_viewer(*, running: bool = False):
     viewer = object.__new__(Viewer)
     viewer._config = Config()
     viewer._scene = scene
-    viewer._undo_transforms = []
-    viewer._redo_transforms = []
+    viewer._undo_edits = []
+    viewer._redo_edits = []
     viewer.running = running
     viewer.ui = SimpleNamespace(
         viewport=SimpleNamespace(renderer=renderer),
@@ -64,6 +66,68 @@ def test_world_transform_under_parent_is_atomic_and_reversible():
     assert first.transformation == Translation.from_vector([1, 2, 0])
     assert second.transformation == Translation.from_vector([0, 2, 0])
     assert not viewer.redo()
+
+
+def test_mesh_vertex_edits_share_history_with_object_transforms():
+    viewer, scene, renderer, _ = connected_viewer(running=True)
+    mesh = Mesh.from_vertices_and_faces([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+    mesh.unset_vertex_attribute(1, "z")
+    original_attributes = dict(mesh.vertex[1])
+    target = scene.add(mesh)
+    renderer.rebuild_buffers.reset_mock()
+
+    viewer.set_mesh_vertex_position(target, 1, (2, 0, 1))
+    viewer.transform_objects([target], Translation.from_vector([3, 0, 0]))
+
+    assert mesh.vertex_coordinates(1) == [2, 0, 1]
+    assert viewer.undo()
+    assert target.transformation is None and mesh.vertex_coordinates(1) == [2, 0, 1]
+    assert viewer.undo()
+    assert mesh.vertex_coordinates(1) == [1, 0, 0] and mesh.vertex[1] == original_attributes
+    assert not viewer.undo()
+    assert viewer.redo()
+    assert mesh.vertex_coordinates(1) == [2, 0, 1] and target.transformation is None
+    assert viewer.redo()
+    assert target.transformation == Translation.from_vector([3, 0, 0])
+    assert not viewer.redo()
+    assert renderer.rebuild_buffers.call_count == 3
+
+
+def test_invalid_and_unchanged_vertex_edits_preserve_redo():
+    viewer, scene, _, _ = connected_viewer()
+    mesh = Mesh.from_vertices_and_faces([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+    target = scene.add(mesh)
+    viewer.set_mesh_vertex_position(target, 1, (2, 0, 0))
+    assert viewer.undo()
+
+    with pytest.raises(ValueError, match="finite"):
+        viewer.set_mesh_vertex_position(target, 1, (float("inf"), 0, 0))
+    with pytest.raises(KeyError):
+        viewer.set_mesh_vertex_position(target, 10, (1, 0, 0))
+    viewer.set_mesh_vertex_position(target, 1, (1, 0, 0))
+
+    assert not viewer.undo()
+    assert viewer.redo()
+    assert mesh.vertex_coordinates(1) == [2, 0, 0]
+    assert viewer.undo()
+    viewer.set_mesh_vertex_position(target, 1, (3, 0, 0))
+    assert not viewer.redo()
+    assert mesh.vertex_coordinates(1) == [3, 0, 0]
+
+
+def test_failed_vertex_undo_can_be_retried():
+    viewer, scene, _, _ = connected_viewer()
+    mesh = Mesh.from_vertices_and_faces([(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+    target = scene.add(mesh)
+    viewer.set_mesh_vertex_position(target, 1, (2, 0, 0))
+
+    with patch.object(viewer, "refresh_geometry", side_effect=RuntimeError("test refresh failure")), pytest.raises(RuntimeError, match="test refresh failure"):
+        viewer.undo()
+
+    assert mesh.vertex_coordinates(1) == [2, 0, 0]
+    assert not viewer.redo()
+    assert viewer.undo()
+    assert mesh.vertex_coordinates(1) == [1, 0, 0]
 
 
 def test_world_delta_is_left_multiplied_under_a_rotated_parent():

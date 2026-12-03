@@ -1,8 +1,36 @@
 from collections.abc import Callable
+from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Iterator
+from typing import TYPE_CHECKING
 from typing import Protocol
 from uuid import UUID
+
+from numpy import unique
+
+if TYPE_CHECKING:
+    from numpy import uint8
+    from numpy.typing import NDArray
+
+
+def _window_instance_colors(
+    registered: Collection[tuple[int, int, int]],
+    inside_pixels: "NDArray[uint8]",
+    all_pixels: "NDArray[uint8] | None" = None,
+) -> set[tuple[int, int, int]]:
+    """Resolve registered colors intersecting or contained by the box."""
+    inside_colors, inside_counts = unique(inside_pixels, axis=0, return_counts=True)
+    inside = {
+        (int(color[0]), int(color[1]), int(color[2])): int(count)
+        for color, count in zip(inside_colors, inside_counts, strict=True)
+        if (int(color[0]), int(color[1]), int(color[2])) in registered
+    }
+    if all_pixels is None or not inside:
+        return set(inside)
+
+    all_colors, all_counts = unique(all_pixels, axis=0, return_counts=True)
+    totals = {(int(color[0]), int(color[1]), int(color[2])): int(count) for color, count in zip(all_colors, all_counts, strict=True)}
+    return {color for color in inside if inside[color] == totals.get(color)}
 
 
 class Selectable(Protocol):

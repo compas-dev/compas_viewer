@@ -4,6 +4,7 @@
 in vec3 position;
 in vec4 color;
 in float object_index;
+in float point_end;
 
 // Uniforms
 uniform mat4 projection;
@@ -12,6 +13,8 @@ uniform samplerBuffer transformBuffer;
 uniform samplerBuffer settingsBuffer;
 uniform bool is_grid;
 uniform bool is_instance;
+uniform bool use_point_ends;
+uniform bool preserve_point_markers;
 uniform int element_type;
 
 // Outputs
@@ -25,6 +28,7 @@ out float show_faces;
 out vec4 instance_color;
 out float object_opacity;
 out float linewidth;
+out float marker_radius;
 
 float getEffectiveShow(float objectIndex) {
     float showValue = texelFetch(settingsBuffer, int(objectIndex * 3)).r;
@@ -114,6 +118,11 @@ void main() {
     }
     
     gl_PointSize = pointSize;
+    marker_radius = 0.0;
+    if (!is_grid && preserve_point_markers && use_point_ends && point_end > 0.5 && show_points > 0.0 &&
+        gl_Position.w > 0.0 && all(lessThanEqual(abs(gl_Position.xyz), vec3(gl_Position.w)))) {
+        marker_radius = 0.5 * (is_instance ? max(pointSize, 12.0) : pointSize);
+    }
     // Make thin lines easier to acquire without changing visible rendering.
     linewidth = is_instance ? max(line_width, 8.0) : line_width;
 }

@@ -11,11 +11,13 @@ from compas.datastructures import Graph
 from compas.datastructures import Mesh
 from compas.geometry import Box
 from compas.geometry import Capsule
+from compas.geometry import Circle
 from compas.geometry import Cone
 from compas.geometry import Cylinder
 from compas.geometry import Frame
 from compas.geometry import PlanarSurface
 from compas.geometry import Point
+from compas.geometry import Pointcloud
 from compas.geometry import Shape
 from compas.geometry import Sphere
 from compas.geometry import Torus
@@ -139,10 +141,72 @@ def test_object_setting_inferrs_supported_controls_and_omits_unsupported(isolate
 
     setting.populate(sceneobject)
 
-    assert [control.label.text() for control in setting.children] == ["Name", "Opacity", "Show", "Color"]
+    assert [control.label.text() for control in setting.children] == ["Name", "Show", "Opacity", "Color"]
     assert setting.widget.findChild(QPlainTextEdit, "objectInfo") is None
     assert setting.details_button.text() == "Details"
     assert setting.details_button.isEnabled()
+    assert app is not None
+
+
+@pytest.mark.parametrize("standalone", [False, True])
+def test_object_settings_group_only_applicable_controls(isolated_registry, monkeypatch, standalone):
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QLabel
+
+    from compas_viewer.plugins import register_scene_attribute_contributions
+    from compas_viewer.renderer._viewport import SceneDisplay
+
+    app = QApplication.instance() or QApplication([])
+    register_scene_attribute_contributions()
+    viewer = Mock()
+    viewer._scene_display = Mock(spec=SceneDisplay) if standalone else None
+    monkeypatch.setattr(ObjectSetting, "viewer", viewer)
+    setting = ObjectSetting()
+
+    def sections(sceneobject):
+        setting.populate(sceneobject)
+        assert setting.layout is not None
+        labels = {control.widget: control.label.text() for control in setting.children}
+        groups = {"": []}
+        current = ""
+        for index in range(setting.layout.count()):
+            widget = setting.layout.itemAt(index).widget()
+            if isinstance(widget, QLabel):
+                current = widget.text()
+                groups[current] = []
+            elif widget in labels:
+                groups[current].append(labels[widget])
+        assert all(groups.values())
+        return groups
+
+    mesh = sections(MeshObject(item=Mesh()))
+    assert tuple(mesh) == ("", "Visibility", "Colors", "Sizes")
+    assert mesh[""] == ["Name"]
+    assert set(mesh["Visibility"]) >= {"Show vertices", "Show edges", "Show faces"}
+    assert set(mesh["Colors"]) >= {"Vertexcolor", "Edgecolor", "Facecolor", "Use vertex colors"}
+    assert set(mesh["Sizes"]) == {"Edgewidth", "Vertexsize"}
+
+    sphere = sections(ShapeObject(item=Sphere(1.0)))
+    assert tuple(sphere) == ("", "Visibility", "Colors", "Sizes", "Resolution")
+    assert "Show wireframe" in sphere["Visibility"]
+    assert sphere["Resolution"] == ["U Resolution", "V Resolution"]
+
+    for item in (Point(0, 0, 0), Pointcloud([(0, 0, 0)])):
+        groups = sections(GeometryObject(item=item))
+        assert tuple(groups) == ("", "Visibility", "Colors", "Sizes")
+        assert groups["Visibility"] == ["Visible"]
+        assert set(groups["Colors"]) == {"Opacity", "Point color"}
+        assert groups["Sizes"] == ["Point size"]
+
+    if standalone:
+        for sceneobject, color, size in (
+            (GeometryObject(item=Circle(1.0)), "Stroke color", "Stroke width"),
+            (FrameObject(item=Frame.worldXY()), "Origin color", "Axis length"),
+        ):
+            groups = sections(sceneobject)
+            assert tuple(groups) == ("", "Visibility", "Colors", "Sizes")
+            assert color in groups["Colors"] and size in groups["Sizes"]
+            assert groups["Visibility"][0] == "Visible"
     assert app is not None
 
 

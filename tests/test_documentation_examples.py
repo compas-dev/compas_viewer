@@ -181,6 +181,8 @@ runpy.run_path(sys.argv[1], run_name="__main__")
     ("relative_path", "expected_objects", "expected_annotations"),
     [
         ("docs/examples/object/points.py", 10, 0),
+        ("docs/examples/scene/collections.py", 77, 0),
+        ("docs/examples/scene/dynamic_scene.py", 1, 0),
         ("docs/examples/scene/groups.py", 3, 1),
         ("docs/examples/configuration/window.py", 1, 0),
         ("docs/examples/dynamic/orbiting.py", 1, 0),

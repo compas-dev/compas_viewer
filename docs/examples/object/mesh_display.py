@@ -4,7 +4,7 @@ from compas.geometry import Scale
 from compas.geometry import Translation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 
 mesh = Mesh.from_obj(compas.get("faces.obj"))
 T = Translation.from_vector([0, 0, 1])

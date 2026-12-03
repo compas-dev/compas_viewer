@@ -2,7 +2,7 @@ from compas.colors import Color
 from compas.geometry import Point
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 point = Point(0, 0, 0)
 sceneobject = viewer.scene.add(point, show_points=True, pointcolor=Color.red(), pointsize=10)
 

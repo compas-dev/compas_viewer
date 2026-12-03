@@ -282,8 +282,8 @@ def _attached_running_scene(scene):
     viewer.running = True
     viewer._config = Config()
     viewer._scene = scene
-    viewer._undo_transforms = []
-    viewer._redo_transforms = []
+    viewer._undo_edits = []
+    viewer._redo_edits = []
     data_panel = Mock()
     sidebar = Mock()
     sidebar.data_panel = data_panel

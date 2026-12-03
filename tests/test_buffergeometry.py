@@ -3,8 +3,13 @@ import pytest
 
 from compas.data import json_dumps
 from compas.data import json_loads
+from compas.geometry import Point
+from compas.geometry import Translation
 from compas_viewer import Viewer
+from compas_viewer._scene_document import SceneDocument
+from compas_viewer.renderer._drawing import scene_drawings
 from compas_viewer.scene import BufferGeometry
+from compas_viewer.scene._viewport_scene import _ViewportScene
 
 
 @pytest.fixture
@@ -154,3 +159,47 @@ def test_large_indexed_geometry_keeps_one_shared_vertex_table(viewer):
     assert obj._read_lines_data()[2].size == 2 * (count - 1)
     assert obj._read_frontfaces_data()[0].shape == (count, 3)
     assert obj._read_frontfaces_data()[2].size == 3 * (count - 2)
+
+
+def test_opt_in_buffer_drawing_keeps_indexed_channels_through_reopen(tmp_path):
+    scene = _ViewportScene()
+    parent = scene.add_group("Translated", transformation=Translation.from_vector([3, 0, 0]))
+    geometry = BufferGeometry(
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+        points=[0],
+        edges=[[0, 1]],
+        triangles=[[0, 1, 2]],
+        facecolor=[[1, 0, 0, 0.5], [0, 1, 0, 1], [0, 0, 1, 1]],
+    )
+    obj = scene.add(geometry, parent=parent, show_lines=False, transformation=Translation.from_vector([0, 2, 0]))
+    document = SceneDocument(scene)
+    destination = tmp_path / "indexed.scene"
+    document.save(destination)
+
+    reopened = SceneDocument.open(destination / "scene.json")
+    for current in (scene, reopened.draft, reopened.open_revision(reopened.revisions[0])[0]):
+        drawing = scene_drawings(current)[obj.guid]
+        restored = current.object(obj.guid).item
+        assert isinstance(restored, BufferGeometry) and restored.guid == geometry.guid
+        assert drawing.show_points and not drawing.show_lines and drawing.show_faces
+        assert drawing.transformation is not None
+        assert Point(0, 0, 0).transformed(drawing.transformation) == Point(3, 2, 0)
+        for channel in (drawing._points_data, drawing._lines_data, drawing._frontfaces_data, drawing._backfaces_data):
+            assert channel is not None and channel[0] is restored.vertices
+        assert drawing._frontfaces_data is not None and drawing._backfaces_data is not None
+        np.testing.assert_array_equal(drawing._frontfaces_data[1], geometry.facecolor)
+        np.testing.assert_array_equal(drawing._frontfaces_data[2], [[0, 1, 2]])
+        np.testing.assert_array_equal(drawing._backfaces_data[2], [[0, 2, 1]])
+
+
+def test_opt_in_buffer_point_default_and_unavailable_channels():
+    scene = _ViewportScene()
+    geometry = BufferGeometry.from_points([[0, 0, 0]])
+    default = scene.add(geometry)
+    explicit = scene.add(geometry, show_points=False, show_lines=True, show_surfaces=True)
+
+    drawings = scene_drawings(scene)
+    assert drawings[default.guid].show_points
+    assert not drawings[explicit.guid].show_points
+    assert not drawings[explicit.guid].show_lines
+    assert not drawings[explicit.guid].show_faces

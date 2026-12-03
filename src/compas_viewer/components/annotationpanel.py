@@ -233,6 +233,8 @@ class AnnotationPanel(Component):
 
     def update(self) -> None:
         """Synchronize the list, selection, visibility, and detail controls."""
+        if self._refreshing:
+            return
         self._refreshing = True
         try:
             self.tree.clear()
@@ -256,23 +258,36 @@ class AnnotationPanel(Component):
         entries = tuple(self.viewer.state.annotation_selection)
         for annotation in entries:
             self.scene.remove_annotation(annotation)
+        if entries and getattr(self.viewer, "_scene_display", None) is not None:
+            self.viewer.state.annotation_selection.clear()
+            self.viewer.refresh_annotations()
         self.update()
 
     def _on_item_changed(self, item: QTreeWidgetItem, column: int) -> None:
         """Apply durable visibility edits from the flat list."""
         if self._refreshing or column != 2:
             return
-        annotation = self.scene.annotation(cast(AnnotationPanelItem, item).annotation_guid)
-        annotation.show = item.checkState(2) == Qt.CheckState.Checked
-        self.viewer.refresh_annotations((annotation,))
+        self._refreshing = True
+        try:
+            annotation = self.scene.annotation(cast(AnnotationPanelItem, item).annotation_guid)
+            annotation.show = item.checkState(2) == Qt.CheckState.Checked
+            self.viewer.refresh_annotations((annotation,))
+        finally:
+            self._refreshing = False
 
     def _on_selection_changed(self) -> None:
         """Synchronize annotation selection without changing spatial selection."""
         if self._refreshing:
             return
-        selected = tuple(self.scene.annotation(cast(AnnotationPanelItem, item).annotation_guid) for item in self.tree.selectedItems())
-        self.viewer.state.annotation_selection.replace(selected)
-        self._sync_details()
+        # State changes can synchronously refresh this panel. Keep the rows
+        # alive until Qt has finished handling their selection signal.
+        self._refreshing = True
+        try:
+            selected = tuple(self.scene.annotation(cast(AnnotationPanelItem, item).annotation_guid) for item in self.tree.selectedItems())
+            self.viewer.state.annotation_selection.replace(selected)
+            self._sync_details()
+        finally:
+            self._refreshing = False
 
     def _sync_details(self) -> None:
         """Display details for zero, one, or multiple selected annotations."""

@@ -14,7 +14,7 @@ from compas.geometry import Translation
 from compas.geometry import Vector
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 
 plane = Plane([0, 0, 0], [0, 0, 1])
 obj = viewer.scene.add(plane, size=0.5, linecolor=Color(0.5, 0.0, 0.0), surfacecolor=Color(0.0, 0.0, 0.5))

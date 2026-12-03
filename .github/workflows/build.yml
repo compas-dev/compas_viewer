@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CORE_SCENE_SHA: e36187e55b0c7b68899e6f73f39e97e4ad45857a
+
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -27,6 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install Linux EGL/OpenGL runtime
         if: runner.os == 'Linux'
         run: |
@@ -38,7 +42,7 @@ jobs:
           dependency-groups: dev
           extras: ""
       - name: Install the reviewed COMPAS scene candidate
-        run: uv pip install --python .venv --reinstall "compas @ git+https://github.com/compas-dev/compas.git@9f4db763d2de0dd9bcddabd29e63bb047ac20385"
+        run: uv pip install --python .venv --reinstall "compas @ git+https://github.com/compas-dev/compas.git@${{ env.CORE_SCENE_SHA }}"
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync pyright
@@ -53,6 +57,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Install Linux EGL/OpenGL runtime
         run: |
           sudo apt-get update
@@ -63,26 +68,40 @@ jobs:
           dependency-groups: dev
           extras: ""
       - name: Build distributions outside the checkout
+        env:
+          VIEWER_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: bash
         run: |
+          test "$(git rev-parse HEAD)" = "${VIEWER_CANDIDATE_SHA}"
           mkdir -p "${RUNNER_TEMP}/source" "${RUNNER_TEMP}/dist"
           git archive HEAD | tar -xf - -C "${RUNNER_TEMP}/source"
           uv build --out-dir "${RUNNER_TEMP}/dist" "${RUNNER_TEMP}/source"
-      - name: Verify and install the exact wheel
+          cd "${RUNNER_TEMP}/dist"
+          sha256sum -- *.whl *.tar.gz > SHA256SUMS
+          printf 'Viewer %s\nCore %s\n' "${VIEWER_CANDIDATE_SHA}" "${CORE_SCENE_SHA}" > source-revisions.txt
+      - name: Verify and install the exact wheel and sdist
         shell: bash
         run: |
-          uv run python .github/verify_distributions.py "${RUNNER_TEMP}/dist"
-          uv venv "${RUNNER_TEMP}/wheel-env"
-          uv pip install \
-            --python "${RUNNER_TEMP}/wheel-env/bin/python" \
-            "compas @ git+https://github.com/compas-dev/compas.git@9f4db763d2de0dd9bcddabd29e63bb047ac20385"
-          uv pip install --python "${RUNNER_TEMP}/wheel-env/bin/python" --no-deps "${RUNNER_TEMP}"/dist/*.whl
-          "${RUNNER_TEMP}/wheel-env/bin/python" "${GITHUB_WORKSPACE}/.github/verify_plugin_discovery.py"
-          uv pip install \
-            --python "${RUNNER_TEMP}/wheel-env/bin/python" \
-            freetype-py Pillow PyOpenGL PySide6 pyright==1.1.414
-          cd "${RUNNER_TEMP}"
-          "${RUNNER_TEMP}/wheel-env/bin/python" -c "from compas_viewer import ANIMATION_PRESETS, AnimationPreset, CommandRegistry, Viewer, ViewerState"
-          "${RUNNER_TEMP}/wheel-env/bin/python" -m pyright \
-            --pythonpath "${RUNNER_TEMP}/wheel-env/bin/python" \
-            "${GITHUB_WORKSPACE}/tests/installed_typing_consumer.py"
+          uv run --no-sync python .github/verify_distributions.py "${RUNNER_TEMP}/dist"
+          cd "${RUNNER_TEMP}/dist"
+          sha256sum --check SHA256SUMS
+          for artifact in "${RUNNER_TEMP}"/dist/*.whl "${RUNNER_TEMP}"/dist/*.tar.gz; do
+            echo "Checking $(basename "${artifact}")"
+            env_dir="${RUNNER_TEMP}/install-$(basename "${artifact}")"
+            uv venv --python "${GITHUB_WORKSPACE}/.venv/bin/python" "${env_dir}"
+            python="${env_dir}/bin/python"
+            uv pip install --python "${python}" \
+              "compas @ git+https://github.com/compas-dev/compas.git@${CORE_SCENE_SHA}"
+            uv pip install --python "${python}" --no-deps --no-cache "${artifact}"
+            "${python}" "${GITHUB_WORKSPACE}/.github/verify_plugin_discovery.py"
+            uv pip install --python "${python}" freetype-py Pillow PyOpenGL PySide6 pyright==1.1.414
+            uv pip check --python "${python}"
+            "${python}" -c "from compas_viewer import ANIMATION_PRESETS, AnimationPreset, CommandRegistry, Viewer, ViewerState"
+            "${python}" -m pyright --pythonpath "${python}" "${GITHUB_WORKSPACE}/tests/installed_typing_consumer.py"
+          done
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: viewer-python-distributions
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error

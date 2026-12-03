@@ -6,6 +6,6 @@ from compas_viewer import Viewer
 box = Box(1, 1, 1, Frame.worldXY())
 brep = Brep.from_box(box)
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 viewer.scene.add(brep)
 viewer.show()

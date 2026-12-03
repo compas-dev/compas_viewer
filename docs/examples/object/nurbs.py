@@ -16,6 +16,12 @@ surface = NurbsSurface.from_points(points=points)
 config = Config()
 config.renderer.rendermode = "lighted"
 
-viewer = Viewer(config=config)
-viewer.scene.add(surface, show_points=True, show_lines=True, pointcolor=Color(1.0, 0.0, 0.0), linecolor=Color(0.0, 0.0, 1.0))
+viewer = Viewer(config=config, _standalone_viewport=True)
+viewer.scene.add(
+    surface,
+    show_points=True,
+    show_lines=True,
+    pointcolor=Color(1.0, 0.0, 0.0),
+    linecolor=Color(0.0, 0.0, 1.0),
+)
 viewer.show()

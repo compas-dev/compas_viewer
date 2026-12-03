@@ -8,6 +8,10 @@ from PySide6.QtWidgets import QAbstractItemView
 from PySide6.QtWidgets import QTreeWidget
 from PySide6.QtWidgets import QTreeWidgetItem
 
+from compas.scene import SceneItemNotBoundError
+from compas.scene import SceneNode
+from compas.scene import SceneObject
+
 from .component import Component
 
 
@@ -68,7 +72,7 @@ class Sceneform(Component):
         self.widget.setHeaderLabels([cast(str, col.get("title")) for col in self.columns])
         self.widget.setHeaderHidden(not show_headers)
         self.widget.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self._sceneobjects: list[Any] = []
+        self._hierarchy: list[tuple[SceneObject, SceneNode | None]] = []
         self._widgets: dict[object, SceneTreeItem] = {}
         self._refreshing = False
 
@@ -86,14 +90,15 @@ class Sceneform(Component):
             Force a full tree rebuild even when scene objects are unchanged.
 
         """
+        scene = self.scene
+        hierarchy = [(scene.object(node), node.parent) for node in scene.tree.nodes if not node.is_root]
         self._refreshing = True
-        if list(self.scene.objects) == self._sceneobjects and not refresh:
-            for node in self.scene.tree.nodes:
-                if node.is_root:
-                    continue
-                sceneobject = self.scene.object(node)
+        if hierarchy == self._hierarchy and not refresh:
+            for sceneobject, _parent in hierarchy:
                 widget = self._widgets.get(sceneobject.guid)
                 if widget:
+                    for col, callbacks in self.checkbox_columns.items():
+                        widget.setCheckState(col, Qt.CheckState.Checked if callbacks["checked"](sceneobject) else Qt.CheckState.Unchecked)
                     selected = sceneobject in self.viewer.state.selection
                     widget.setSelected(selected)
                     if selected:
@@ -101,17 +106,13 @@ class Sceneform(Component):
                         self.widget.scrollToItem(widget)
 
         else:
-            self._sceneobjects = list(self.scene.objects)
+            self._hierarchy = hierarchy
 
             self.widget.clear()
             self.checkbox_columns = {}
             self._widgets = {}
 
-            for node in self.scene.tree.nodes:
-                if node.is_root:
-                    continue
-                sceneobject = self.scene.object(node)
-
+            for sceneobject, parent in hierarchy:
                 strings = []
 
                 for i, column in enumerate(self.columns):
@@ -129,7 +130,7 @@ class Sceneform(Component):
                             raise ValueError("Text must be provided for label")
                         strings.append(text(sceneobject))
 
-                parent_widget = self.widget if node.parent is None or node.parent.is_root else self._widgets[node.parent.object_guid]
+                parent_widget = self.widget if parent is None or parent.is_root else self._widgets[parent.object_guid]
                 widget = SceneTreeItem(parent_widget, strings)
                 widget.node = sceneobject
                 self._widgets[sceneobject.guid] = widget
@@ -138,7 +139,12 @@ class Sceneform(Component):
                 if selected and isinstance(parent_widget, SceneTreeItem):
                     self.expand(parent_widget)
 
-                widget.setFlags(widget.flags() | Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                flags = widget.flags() | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled
+                if getattr(self.viewer, "_viewing_revision", False):
+                    flags &= ~Qt.ItemFlag.ItemIsUserCheckable
+                else:
+                    flags |= Qt.ItemFlag.ItemIsUserCheckable
+                widget.setFlags(flags)
 
                 for col, col_data in self.checkbox_columns.items():
                     widget.setCheckState(
@@ -174,10 +180,17 @@ class Sceneform(Component):
             Index of the clicked column.
 
         """
-        if column in self.checkbox_columns:
-            check = self.checkbox_columns[column]["action"]
+        if column in self.checkbox_columns and not getattr(self.viewer, "_viewing_revision", False):
+            callbacks = self.checkbox_columns[column]
             node = cast(SceneTreeItem, item).node
-            check(node, item.checkState(column) == Qt.CheckState.Checked)
+            show = node.show
+            callbacks["action"](node, item.checkState(column) == Qt.CheckState.Checked)
+            if node.show != show and getattr(self.viewer, "_scene_display", None) is not None:
+                try:
+                    self.viewer._refresh_core_object_setting(node, "show", settings_only=True)
+                except SceneItemNotBoundError:
+                    node.show = show
+                    item.setCheckState(column, Qt.CheckState.Checked if callbacks["checked"](node) else Qt.CheckState.Unchecked)
 
         self._sync_selection_from_widget()
 
@@ -188,7 +201,7 @@ class Sceneform(Component):
 
     def _sync_selection_from_widget(self) -> None:
         """Apply the widget selection to scene objects and refresh the viewer."""
-        selected_objects = [sceneobject for sceneobject in self._sceneobjects if self._widgets[sceneobject.guid].isSelected()]
+        selected_objects = [sceneobject for sceneobject, _parent in self._hierarchy if self._widgets[sceneobject.guid].isSelected()]
         self.viewer.state.selection.replace(selected_objects)
         if self.action:
             for sceneobject in selected_objects:

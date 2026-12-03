@@ -75,6 +75,13 @@ absolute filesystem path. Viewer validates and applies this identity before it
 constructs the Qt application. Changing these values afterward has no promised
 live effect.
 
+The opt-in viewport can reuse an existing `QApplication`. When the host's
+event loop is running, `Viewer.show()` opens the window and returns control to
+that loop. Closing Viewer releases its OpenGL resources and stops its timers
+while the host continues running. On macOS, Viewer temporarily requests a
+compatible compositor format when constructing its interface and restores the
+host's default format before returning.
+
 The root configuration currently contains:
 
 - `window`: window size, title, icon, and fullscreen startup mode.
@@ -493,6 +500,13 @@ def register_scene_operations():
 Every stable scene object exposes its referenced object through `item`. Viewer
 runtime implementation classes are private and are not extension points.
 
+In the opt-in Core Scene viewport, Viewer dispatches a bound `Brep` to its
+private `BrepRenderer`. The renderer prepares face, edge, and vertex channels
+from the BRep and reads placement and appearance from the owning Scene object.
+The display applies channel visibility and associates picking with the owning
+object's GUID. The viewport uploads and draws the channels in batches. Two
+occurrences of shared geometry use their own transforms and appearance.
+
 ## Contribute contextual object settings
 
 Viewer builds its object inspector from the stable scene object's
@@ -565,9 +579,9 @@ operations:
 `None` means all current targets for the corresponding object- or
 annotation-scoped operation. Direct
 external transformation mutation followed by `refresh_transform` invalidates
-transform history because the Viewer cannot construct a reversible transaction
-for the earlier value. Hierarchy refresh also invalidates transform history;
-geometry and appearance refresh do not.
+edit history because the Viewer lacks a transaction for the earlier value.
+Hierarchy refresh also invalidates edit history. Geometry and appearance
+refresh preserve it.
 
 Use `Viewer.transform_objects` when a transformation should be atomic,
 immediately synchronized, and reversible. It materializes and validates every
@@ -583,11 +597,26 @@ $$
 The new local transformation is derived through the inverse captured parent
 world transformation. A request containing both an ancestor and its descendant
 is rejected because their simultaneous group semantics are intentionally
-undefined. `Viewer.undo` and `Viewer.redo` operate only on these explicit
-transform transactions; arbitrary command callbacks and domain mutations do
-not enter Viewer history.
+undefined.
+
+`Viewer.set_mesh_vertex_position` records the before and after coordinates of
+one vertex in mesh-local space. Replay validates the Scene object, its mesh
+binding, and the expected vertex state before updating geometry. Vertex edits
+and object transforms replay in order through `Viewer.undo` and `Viewer.redo`.
+Opening a different Scene starts a fresh edit history. Browsing a recorded
+revision keeps the same draft and its Undo and Redo stacks available for when
+the user returns. The opt-in Viewer maintains the working document before it
+has a save destination. Explicit revisions capture the Scene and the data
+versions it references. Save publishes the draft and captured history together
+through the document's atomic file index.
 
 ## Selection and picking
+
+The transparent face pass orders each batch's visible translucent occurrences
+from back to front using their transformed face bounds and the current camera.
+Each occurrence contributes its back and front face channels together. The
+pass keeps depth testing against opaque geometry and uses the same camera
+ordering for authored face alpha, object opacity, and Ghosted mode.
 
 The renderer assigns a unique instance color to each selectable scene object. Picking renders or reads those colors rather than relying on geometric ray intersections. Consequently:
 
@@ -597,7 +626,7 @@ The renderer assigns a unique instance color to each selectable scene object. Pi
 
 After changing scene hierarchy through an external integration, call
 `viewer.refresh_hierarchy()` so object indices, transforms, settings, picking
-colors, selection, and transform history remain synchronized. After changing
+colors, selection, and edit history remain synchronized. After changing
 represented topology without changing the hierarchy, call
 `viewer.refresh_geometry(...)` instead.
 

@@ -20,7 +20,7 @@ config.measurement.unit = "m"
 config.measurement.precision = 2
 
 settings_items = default_settings_items()
-viewer = Viewer(config=config, settings_items=settings_items)
+viewer = Viewer(config=config, settings_items=settings_items, _standalone_viewport=True)
 
 viewer.scene.add(
     Box(2.0, 2.0, 2.0, Frame.worldXY()),
