@@ -10,6 +10,10 @@ in float g_show_lines;
 in float g_show_faces;
 in vec4 g_instance_color;
 in float g_object_opacity;
+noperspective in vec2 g_pick_position;
+flat in float g_pick_radius;
+flat in vec3 g_marker_start;
+flat in vec3 g_marker_end;
 
 // Uniforms
 uniform float opacity;
@@ -21,6 +25,11 @@ uniform bool is_grid;
 
 out vec4 fragColor;
 
+bool inside_marker(vec3 marker) {
+    vec2 offset = gl_FragCoord.xy - marker.xy;
+    return marker.z > 0.0 && dot(offset, offset) < marker.z * marker.z;
+}
+
 void main() {
     // Early visibility checks
     if (g_show == 0.0 || 
@@ -31,8 +40,15 @@ void main() {
         discard;
     }
 
+    if (inside_marker(g_marker_start) || inside_marker(g_marker_end)) {
+        discard;
+    }
+
     // Handle instanced objects
     if (is_instance) {
+        if (g_pick_radius > 0.0 && dot(g_pick_position, g_pick_position) > g_pick_radius * g_pick_radius) {
+            discard;
+        }
         fragColor = g_instance_color;
         return;
     }
@@ -65,4 +81,4 @@ void main() {
     } else {
         fragColor = vec4(color, alpha);
     }
-} 
+}

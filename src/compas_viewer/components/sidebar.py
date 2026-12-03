@@ -145,7 +145,9 @@ class SideBarRight(Component):
                 if focused is annotations or annotations.isAncestorOf(focused):
                     return "annotations"
                 scene = self.pages["Scene"]
-                renderer = self.viewport.renderer
+                renderer = getattr(self.viewport, "drawing_widget", None)
+                if renderer is None:
+                    renderer = self.viewport.renderer
                 if focused is scene or scene.isAncestorOf(focused) or focused is renderer or renderer.isAncestorOf(focused):
                     return "spatial"
 

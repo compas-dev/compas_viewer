@@ -559,7 +559,7 @@ class ViewerScene(Scene):
 
         selection_changed = False
         if self._viewer is not None:
-            clear_history = getattr(self._viewer, "_clear_transform_history", None)
+            clear_history = getattr(self._viewer, "_clear_edit_history", None)
             if clear_history is not None:
                 clear_history()
             if self._viewer.running and rebuild_buffers:
@@ -603,7 +603,7 @@ class ViewerScene(Scene):
 
         if clear_scene and self._viewer is not None:
             self._viewer.cancel_measurement()
-            clear_history = getattr(self._viewer, "_clear_transform_history", None)
+            clear_history = getattr(self._viewer, "_clear_edit_history", None)
             if clear_history is not None:
                 clear_history()
             annotation_selection_changed = self._viewer.state.annotation_selection.clear()

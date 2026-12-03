@@ -3,6 +3,7 @@
 // Inputs
 in vec4 vertex_color;
 in vec3 ec_pos;
+in vec3 ec_vertex_normal;
 in float is_selected;
 in float show;
 in float show_points;
@@ -10,15 +11,18 @@ in float show_lines;
 in float show_faces;
 in vec4 instance_color;
 in float object_opacity;
+flat in int is_arrowhead;
 
 // Uniforms
 uniform float opacity;
 uniform bool is_lighted;
+uniform bool orthographic_light;
 uniform vec3 selection_color;
 uniform int element_type;
 uniform bool is_instance;
 uniform bool is_grid;
 uniform bool measurement_faces_visible;
+uniform bool opaque_face_pass;
 
 out vec4 fragColor;
 
@@ -37,6 +41,13 @@ void main() {
     if (is_instance) {
         fragColor = instance_color;
         return;
+    }
+
+    // The replacement viewport can change object opacity without moving
+    // triangles between index buffers. Intrinsically translucent colors
+    // use the unrestricted pass.
+    if (element_type == 2 && opaque_face_pass && object_opacity < 1.0) {
+        discard;
     }
 
     // Calculate color and alpha
@@ -60,9 +71,10 @@ void main() {
     }
 
     // Apply lighting if needed
-    if (is_lighted && !is_grid) {
-        vec3 ec_normal = normalize(cross(dFdx(ec_pos), dFdy(ec_pos)));
-        vec3 L = normalize(-ec_pos);
+    if (is_lighted && element_type == 2 && !is_grid && is_arrowhead == 0) {
+        vec3 face_normal = cross(dFdx(ec_pos), dFdy(ec_pos));
+        vec3 ec_normal = normalize(dot(ec_vertex_normal, ec_vertex_normal) > 0.0 ? ec_vertex_normal : face_normal);
+        vec3 L = orthographic_light ? vec3(0.0, 0.0, 1.0) : normalize(-ec_pos);
         fragColor = vec4(color * dot(ec_normal, L), alpha);
     } else {
         fragColor = vec4(color, alpha);

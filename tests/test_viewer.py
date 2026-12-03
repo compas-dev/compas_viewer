@@ -321,8 +321,8 @@ def test_replacing_running_scene_balances_context_for_cleanup_and_initialization
     viewer = object.__new__(Viewer)
     viewer.running = False
     viewer._config = Config()
-    viewer._undo_transforms = []
-    viewer._redo_transforms = []
+    viewer._undo_edits = []
+    viewer._redo_edits = []
     old_scene = ViewerScene()
     old_scene.attach(viewer)
     viewer._scene = old_scene

@@ -13,9 +13,13 @@ from compas_viewer.snapping import SnapQuery
 from compas_viewer.snapping import SnapResult
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from PySide6.QtCore import QPointF
     from PySide6.QtGui import QColor
+    from PySide6.QtGui import QImage
     from PySide6.QtGui import QPainter
+    from PySide6.QtGui import QPixmap
 
     from compas_viewer.snapping import ProjectedPoint
 
@@ -77,6 +81,7 @@ class MeasurementState:
         self.first_snap: SnapResult | None = None
         self.hover_snap: SnapResult | None = None
         self.available_points: tuple[SnapResult, ...] = ()
+        self._guide_object_guid: UUID | None = None
         self.completed_inspection: DistanceInspection | None = None
         self.rejection: str | None = None
 
@@ -110,6 +115,7 @@ class MeasurementState:
         self.first_snap = None
         self.hover_snap = None
         self.available_points = ()
+        self._guide_object_guid = None
         self.completed_inspection = None
         self.rejection = None
         self._notify()
@@ -129,6 +135,7 @@ class MeasurementState:
         self.first_snap = None
         self.hover_snap = None
         self.available_points = ()
+        self._guide_object_guid = None
         self.completed_inspection = None
         self.rejection = None
         self._notify()
@@ -140,8 +147,8 @@ class MeasurementState:
         Parameters
         ----------
         query
-            Current accepted winner and all projected discrete point snaps of
-            the hovered object. An empty query represents the background.
+            Current depth-qualified winner and guide information.
+            An empty query represents the background.
 
         """
         if not self.active:
@@ -189,6 +196,7 @@ class MeasurementState:
 
         self.hover_snap = snap
         self.available_points = query.points
+        self._guide_object_guid = query._guide_object_guid
         self.rejection = None
         if self.first_snap is None:
             self.first_snap = snap
@@ -221,6 +229,7 @@ class MeasurementState:
         self.first_snap = None
         self.hover_snap = None
         self.available_points = ()
+        self._guide_object_guid = None
         self.rejection = None
         self._notify()
         return result
@@ -231,10 +240,11 @@ class MeasurementState:
         rejection = None
         if self.mode == "associative" and snap is not None and not snap.supports_association:
             rejection = snap.association_error
-        if self.hover_snap == snap and self.available_points == query.points and self.rejection == rejection:
+        if self.hover_snap == snap and self.available_points == query.points and self._guide_object_guid == query._guide_object_guid and self.rejection == rejection:
             return False
         self.hover_snap = snap
         self.available_points = query.points
+        self._guide_object_guid = query._guide_object_guid
         self.rejection = rejection
         return True
 
@@ -247,6 +257,64 @@ def _copy_point(point: Point) -> Point:
     return Point(point.x, point.y, point.z)
 
 
+class _SnapGuideLayer:
+    """Reuse the rendered guide layer until its mesh projection changes."""
+
+    def __init__(self) -> None:
+        self._marker: QPixmap | None = None
+        self.clear()
+
+    def clear(self) -> None:
+        self._positions: tuple[QPointF, ...] | None = None
+        self._size: tuple[int, int, float] | None = None
+        self._image: QImage | None = None
+
+    def image(self, positions: "tuple[QPointF, ...]", width: int, height: int, ratio: float) -> "QImage | None":
+        if not positions:
+            return None
+        size = (width, height, ratio)
+        if self._positions is positions and self._size == size:
+            return self._image
+
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QImage
+        from PySide6.QtGui import QPainter
+
+        marker = self._guide_marker(ratio)
+        image = QImage(round(width * ratio), round(height * ratio), QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(ratio)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        try:
+            for point in positions:
+                painter.drawPixmap(point, marker)
+        finally:
+            painter.end()
+        self._positions, self._size, self._image = positions, size, image
+        return image
+
+    def _guide_marker(self, ratio: float) -> "QPixmap":
+        from PySide6.QtCore import QPointF
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QColor
+        from PySide6.QtGui import QPainter
+        from PySide6.QtGui import QPixmap
+
+        if self._marker is None or self._marker.devicePixelRatio() != ratio:
+            width = round(12 * ratio)
+            marker = QPixmap(width, width)
+            marker.setDevicePixelRatio(ratio)
+            marker.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(marker)
+            try:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+                _draw_available_snap_marker(painter, QPointF(6, 6), QColor(90, 210, 255, 235))
+            finally:
+                painter.end()
+            self._marker = marker
+        return self._marker
+
+
 def _draw_measurement_preview(
     painter: "QPainter",
     state: MeasurementState,
@@ -254,6 +322,7 @@ def _draw_measurement_preview(
     *,
     unit: str | None,
     precision: int,
+    guide_image: "QImage | None" = None,
 ) -> None:
     """Draw active or retained transient measurement state.
 
@@ -299,10 +368,13 @@ def _draw_measurement_preview(
         )
         return
 
-    for snap in state.available_points:
-        projected = project(snap.point)
-        if projected is not None:
-            _draw_available_snap_marker(painter, QPointF(projected.x, projected.y), available_color)
+    if guide_image is None:
+        for snap in state.available_points:
+            projected = project(snap.point)
+            if projected is not None:
+                _draw_available_snap_marker(painter, QPointF(projected.x, projected.y), available_color)
+    else:
+        painter.drawImage(0, 0, guide_image)
 
     first = state.first_snap
     hover = state.hover_snap

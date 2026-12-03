@@ -90,6 +90,11 @@ Rectangular selection is directional:
 - Drag from left to right to select only objects fully contained by the rectangle.
 - Drag from right to left to select every object intersecting the rectangle.
 
+When adding a Point or Pointcloud directly to a Core Scene, pass
+`show_points=True` to display it in the opt-in viewport. Clicking a visible
+glyph selects its Scene object. Two Scene objects that share one Pointcloud
+can be picked independently.
+
 The **Select** menu also provides Select All, Select Inverted, and selection by object type, display color, or name. **Isolate Selected** hides everything else and frames the selected objects. **Show All** restores all scene objects.
 
 Scripts can use the same ordered selection as the viewport and scene tree:
@@ -213,11 +218,15 @@ scene. An operation containing both an ancestor and its descendant is rejected,
 and any invalid target leaves all objects unchanged. Only `space="world"` is
 currently supported.
 
-Undo and redo cover explicit Viewer transform transactions only. They do not
-capture arbitrary scene edits, geometry mutations, object-inspector changes, or
-datastructure attribute edits. A new transform after undo clears the redo
-history. **Edit → Undo** and **Edit → Redo** use the same transaction history as
-the programmatic methods.
+Use `viewer.set_mesh_vertex_position(mesh_object, vertex_key, position)` to
+move one vertex reversibly. Pass the position in the mesh's local coordinates.
+Viewer refreshes the mesh and its associative dimensions, including Scene
+objects that share the same mesh.
+
+Object transforms and vertex moves share one edit history. A new edit after
+Undo clears the Redo history. **Edit → Undo** and **Edit → Redo** use the same
+history as the programmatic methods. In an opt-in Viewer Scene document,
+**Save Scene** publishes the current state as a saved revision.
 
 Direct scene-object or represented-data mutation remains valid, but the Viewer
 cannot detect it automatically. Call the matching explicit refresh operation:
@@ -231,9 +240,8 @@ cannot detect it automatically. Call the matching explicit refresh operation:
 
 Omit `objects` to refresh every object in the current scene. Transform refresh
 updates transformation data and world bounds without rebuilding geometry.
-Because it reports an external, untracked transformation change, it clears the
-Viewer's transform history. Hierarchy refresh also clears transform history;
-geometry and appearance refresh do not.
+Transform and hierarchy refresh clear Viewer edit history. Geometry and
+appearance refresh preserve it.
 
 ## Save and restore scenes
 
@@ -254,6 +262,40 @@ sizes, resolution, and mesh display flags. Selection, instance-picking colors,
 GPU buffers, and renderer caches belong to the live Viewer session and are not
 serialized. See the [scene serialization example](examples/scene/serialization.md)
 for the complete step-by-step script.
+
+The opt-in Core Scene viewport displays a Box using its flat faces and
+boundary edges. After reopening a saved Scene document, clicking the Box
+selects its restored Scene object, which still references the Core Box.
+
+Polygon, PlanarRegion, and Polyhedron display triangulated faces with their
+source edges and vertices. A PlanarRegion keeps its holes open, and
+**Show lines** traces the outside boundary and each hole boundary.
+
+Frame displays colored axes at its Scene object's size. Turn on **Show point**
+to mark the Frame origin. Visible point markers cover their connected line
+ends within the same object. Other objects can still occlude the marker.
+Plane displays a square and normal at its Scene object's size. Vector displays
+an arrow from its Scene object's anchor, with a flat head that faces the camera
+and a base 45% as wide as its displayed height. Click a visible part of any
+of these objects to select its Scene entry.
+
+The viewport draws a Circle's outline with `Circle.to_polyline()` and shows
+its center marker when **Show points** is enabled. Clicking the outline or
+visible center selects the Scene object bound to the Circle. The sampled
+outline vertices are excluded from measurement snapping.
+
+For Parabola and Hyperbola the viewport samples the native parameter interval
+`[-1, 1]`. **Show points** marks the two ends of the displayed span.
+
+VolMesh uses the Scene object's vertex, edge, face, and cell selections.
+A shared interface is drawn once, even when both adjacent cells are selected.
+An explicitly selected face uses its face color when a selected cell also
+contributes that face.
+
+For a BRep in the opt-in viewport, **Show edges** draws its boundary edges,
+including inner trim loops. **Show vertices** marks its topological vertices.
+Clicking either overlay selects the owning BRep in the Scene tree. Both
+overlays start off each time you open a scene.
 
 ## Inspect and edit objects
 
@@ -341,6 +383,15 @@ the Mesh visibly represented. Hidden objects and Meshes with no visible
 representation remain excluded. Lines, edges, faces, and surfaces are not
 themselves candidates. A miss creates no anchor rather than silently accepting
 unmarked geometry.
+
+In the opt-in Core Scene viewport, hovering a Line also shows its two
+endpoints, and hovering a Polyline shows its defining vertices. While
+the object's lines or point glyphs are visible, a measurement-only
+footprint supplies depth samples for the winner. Inspection and fixed
+dimensions accept both types of snap. Associative dimensions can link to
+either Line endpoint.
+Polyline vertices lack persistent keys, so associative mode rejects those
+snaps and explains the reason.
 
 While a measurement is active, left-clicks belong to the measurement rather
 than ordinary selection. Clicking the background does not create an anchor or

@@ -86,12 +86,15 @@ class Sceneform(Component):
             Force a full tree rebuild even when scene objects are unchanged.
 
         """
+        scene = getattr(self.viewer, "_document", None)
+        if scene is None:
+            scene = self.scene
         self._refreshing = True
-        if list(self.scene.objects) == self._sceneobjects and not refresh:
-            for node in self.scene.tree.nodes:
+        if list(scene.objects) == self._sceneobjects and not refresh:
+            for node in scene.tree.nodes:
                 if node.is_root:
                     continue
-                sceneobject = self.scene.object(node)
+                sceneobject = scene.object(node)
                 widget = self._widgets.get(sceneobject.guid)
                 if widget:
                     selected = sceneobject in self.viewer.state.selection
@@ -101,16 +104,16 @@ class Sceneform(Component):
                         self.widget.scrollToItem(widget)
 
         else:
-            self._sceneobjects = list(self.scene.objects)
+            self._sceneobjects = list(scene.objects)
 
             self.widget.clear()
             self.checkbox_columns = {}
             self._widgets = {}
 
-            for node in self.scene.tree.nodes:
+            for node in scene.tree.nodes:
                 if node.is_root:
                     continue
-                sceneobject = self.scene.object(node)
+                sceneobject = scene.object(node)
 
                 strings = []
 

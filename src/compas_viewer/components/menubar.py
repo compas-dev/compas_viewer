@@ -84,7 +84,7 @@ class MenuBar(Component):
 
     """
 
-    def __init__(self, window: MainWindow) -> None:
+    def __init__(self, window: MainWindow, *, _contextual_delete: bool = True) -> None:
         super().__init__()
         self.widget = window.widget.menuBar()
         self._menus: list[QMenu] = []
@@ -95,7 +95,8 @@ class MenuBar(Component):
         self._escape_filter = _GlobalEscapeFilter(self._deselect_or_cancel, self.widget)
         self._delete_filter = _GlobalDeleteFilter(self._delete_from_focus, self.widget)
         self.viewer.app.installEventFilter(self._escape_filter)
-        self.viewer.app.installEventFilter(self._delete_filter)
+        if _contextual_delete:
+            self.viewer.app.installEventFilter(self._delete_filter)
         self.viewer.state.changed.connect(self._on_state_changed)
         self.load_items()
 

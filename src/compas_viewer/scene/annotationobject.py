@@ -52,13 +52,13 @@ class WorldAnnotationRenderObject:
 
     @property
     def runtime_scene(self) -> Any:
-        """ViewerScene that owns this transient render state."""
+        """Scene used to resolve this annotation's anchors."""
         return getattr(self.runtime, "scene", self.runtime)
 
     @property
     def viewer(self) -> Any:
-        """Viewer that owns this transient render state."""
-        return self.runtime_scene.viewer
+        """Viewer attached to the runtime scene, when available."""
+        return getattr(self.runtime_scene, "viewer", None)
 
     @property
     def show(self) -> bool:
@@ -69,7 +69,8 @@ class WorldAnnotationRenderObject:
     def is_selected(self) -> bool:
         """Whether the durable annotation entry is selected."""
         try:
-            return self.annotation_entry in self.viewer.state.annotation_selection
+            viewer = self.viewer
+            return viewer is not None and self.annotation_entry in viewer.state.annotation_selection
         except RuntimeError:
             return False
 
@@ -394,11 +395,12 @@ class DistanceDimensionRenderObject(WorldAnnotationRenderObject):
         text_size = self.style.text_size
         if label == getattr(self, "_label", None) and text_size == getattr(self, "_text_size", None):
             return
+        text_buffer, text_aspect, rendered_height = _make_text_buffer(label, text_size)
         if hasattr(self, "_text_buffer"):
             _delete_text_buffer(self._text_buffer)
         self._label = label
         self._text_size = text_size
-        self._text_buffer, self.text_aspect, self.rendered_height = _make_text_buffer(label, text_size)
+        self._text_buffer, self.text_aspect, self.rendered_height = text_buffer, text_aspect, rendered_height
 
     def _label_offset(self, renderer: Any, points: tuple[Point, Point] | None) -> tuple[float, float]:
         """Return the logical-pixel label offset along the segment's left normal."""

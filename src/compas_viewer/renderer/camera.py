@@ -3,27 +3,49 @@ from collections.abc import Sequence
 from math import atan2
 from math import radians
 from math import tan
-from typing import TYPE_CHECKING
+from typing import Protocol
 from typing import SupportsFloat
 
 from numpy import array
 from numpy import asfortranarray
 from numpy import dot
 from numpy import float32
+from numpy import float64
 from numpy import floating
 from numpy import pi
 from numpy.linalg import det
 from numpy.linalg import norm
 from numpy.typing import NDArray
 
+from compas.geometry import Point
 from compas.geometry import Rotation
 from compas.geometry import Transformation
 from compas.geometry import Translation
 from compas.geometry import Vector
 from compas.typing import VectorLike
+from compas_viewer.snapping import ProjectedPoint
 
-if TYPE_CHECKING:
-    from compas_viewer.renderer import Renderer
+
+def _project_world_point(point: Point, view_projection: NDArray[float64], width: int, height: int) -> ProjectedPoint | None:
+    """Project a world point to logical pixels with a top-left origin."""
+    clip = view_projection @ array([point.x, point.y, point.z, 1.0], dtype=float64)
+    clip_w = float(clip[3])
+    if clip_w <= 0.0:
+        return None
+
+    ndc = clip[:3] / clip_w
+    if ndc[2] < -1.0 or ndc[2] > 1.0:
+        return None
+    return ProjectedPoint(
+        x=float((ndc[0] + 1.0) * 0.5 * width),
+        y=float((1.0 - ndc[1]) * 0.5 * height),
+        depth=float((ndc[2] + 1.0) * 0.5),
+    )
+
+
+class _CameraView(Protocol):
+    @property
+    def view(self) -> str: ...
 
 
 class Position(Vector):
@@ -144,7 +166,7 @@ class Camera:
     Parameters
     ----------
     renderer
-        The parent renderer of the camera.
+        The view supplying the projection mode.
 
     fov
         Vertical field of view in degrees.
@@ -169,7 +191,7 @@ class Camera:
 
     def __init__(
         self,
-        renderer: "Renderer",
+        renderer: _CameraView,
         fov: float = 45.0,
         near: float = 0.1,
         far: float = 1000.0,
@@ -189,6 +211,7 @@ class Camera:
         self.zoomdelta = zoomdelta
         self.rotationdelta = rotationdelta
         self.pandelta = pandelta
+        self._orthographic_depth: float | None = None
 
         self._position = Position([0, 0, 10 * scale], on_update=self._on_position_update)
         self._rotation = RotationEuler([0, 0, 0], on_update=self._on_rotation_update)
@@ -457,15 +480,16 @@ class Camera:
 
         """
         aspect = width / height
+        near, far = self.near * self.scale, self.far * self.scale
 
         if self.renderer.view == "perspective":
-            P = self.perspective(self.fov, aspect, self.near * self.scale, self.far * self.scale)
+            P = self.perspective(self.fov, aspect, near, far)
         else:
-            left = -self.distance
-            right = self.distance
-            bottom = -self.distance / aspect
-            top = self.distance / aspect
-            P = self.ortho(left, right, bottom, top, self.near * self.scale, self.far * self.scale)
+            distance = self.distance
+            if self._orthographic_depth is not None:
+                # Keep the depth interval centered on the orbit target while zooming.
+                near, far = distance - self._orthographic_depth, distance + self._orthographic_depth
+            P = self.ortho(-distance, distance, -distance / aspect, distance / aspect, near, far)
 
         return asfortranarray(P, dtype=float32)
 

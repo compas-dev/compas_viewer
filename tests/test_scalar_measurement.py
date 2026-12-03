@@ -59,8 +59,8 @@ def bare_viewer(selected):
         annotation_selection=SimpleNamespace(objects=(object(),)),
         measurement=MeasurementState(),
     )
-    viewer._undo_transforms = [object()]
-    viewer._redo_transforms = [object()]
+    viewer._undo_edits = [object()]
+    viewer._redo_edits = [object()]
     return viewer
 
 
@@ -243,12 +243,12 @@ def test_public_inspection_clears_retained_distance_without_other_mutation():
     viewer.state.measurement.completed_inspection = DistanceInspection([0, 0, 0], [1, 0, 0])
     spatial_selection = viewer.state.selection.objects
     annotation_selection = viewer.state.annotation_selection.objects
-    undo = list(viewer._undo_transforms)
-    redo = list(viewer._redo_transforms)
+    undo = list(viewer._undo_edits)
+    redo = list(viewer._redo_edits)
 
     assert viewer.inspect_selected_volume() == pytest.approx(1.0)
     assert not viewer.state.measurement.has_transient_state
     assert viewer.state.selection.objects == spatial_selection
     assert viewer.state.annotation_selection.objects == annotation_selection
-    assert viewer._undo_transforms == undo
-    assert viewer._redo_transforms == redo
+    assert viewer._undo_edits == undo
+    assert viewer._redo_edits == redo

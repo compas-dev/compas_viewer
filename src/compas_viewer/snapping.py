@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from collections.abc import Iterable
 from dataclasses import dataclass
+from dataclasses import field
 from enum import StrEnum
 from math import hypot
 from typing import TypeGuard
@@ -10,7 +11,9 @@ from uuid import UUID
 
 from compas.datastructures import Graph
 from compas.datastructures import Mesh
+from compas.geometry import Line
 from compas.geometry import Point
+from compas.geometry import Polyline
 from compas.scene import ComponentAnchor
 from compas.scene import SceneItemNotBoundError
 from compas.scene import SceneObject
@@ -34,6 +37,11 @@ type VisibilityProvider = Callable[["ProjectedPoint"], bool]
 
 
 _UNSTABLE_COMPONENT_ERROR = "The snapped component does not have a stable serializable key."
+_POLYLINE_ASSOCIATION_ERROR = "Polyline vertices have no stable key for an associative dimension."
+# The measurement point is twelve logical pixels wide. Depth qualification
+# allows two units of the 24-bit acquisition buffer.
+_SNAP_POINT_FOOTPRINT_RADIUS = 6
+_SNAP_DEPTH_EPSILON = 2.0 / ((1 << 24) - 1)
 
 
 class SnapKind(StrEnum):
@@ -42,6 +50,8 @@ class SnapKind(StrEnum):
     POINT = "point"
     VERTEX = "vertex"
     NODE = "node"
+    LINE_ENDPOINT = "line_endpoint"
+    POLYLINE_VERTEX = "polyline_vertex"
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +89,7 @@ class SnapResult:
     screen_distance
         Distance from the pointer in screen pixels.
     component
-        Stable vertex or node component key, when applicable.
+        Stable vertex or node key or the Line endpoint ordinal, when applicable.
     association_error
         Reason the result cannot form an associative anchor, or `None` when
         association is supported.
@@ -102,7 +112,7 @@ class SnapResult:
     @property
     def supports_association(self) -> bool:
         """Whether the result can form a durable component anchor."""
-        return self.association_error is None
+        return self.kind is not SnapKind.POLYLINE_VERTEX and self.association_error is None
 
     def component_anchor(self) -> ComponentAnchor | None:
         """Return the durable component anchor, if supported.
@@ -122,6 +132,12 @@ class SnapResult:
                 return ComponentAnchor(self.object_guid, "vertex", component=self.component)
             case SnapKind.NODE:
                 return ComponentAnchor(self.object_guid, "node", component=self.component)
+            case SnapKind.LINE_ENDPOINT:
+                if self.component not in (0, 1):
+                    raise ValueError("A Line endpoint snap requires component 0 or 1.")
+                return ComponentAnchor(self.object_guid, "line", parameter=0.0 if self.component == 0 else 1.0)
+            case SnapKind.POLYLINE_VERTEX:
+                return None
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,14 +150,15 @@ class SnapQuery:
         Depth-qualified result that a click will accept, or `None` when no
         candidate lies within the acquisition radius.
     points
-        All projected discrete point snaps of the hovered object. These points
-        guide the user toward available snaps; they are not independently
-        depth-qualified and are not accepted unless one becomes `winner`.
+        Projected discrete point snaps supplied as guides. These points
+        are accepted only if they become `winner`. A display that owns
+        cached guides can supply their object identity internally.
 
     """
 
     winner: SnapResult | None = None
     points: tuple[SnapResult, ...] = ()
+    _guide_object_guid: UUID | None = field(default=None, kw_only=True, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,12 +258,23 @@ def query_snaps(
         visibility filtering and are display guidance only.
 
     """
-    objects = tuple(sceneobjects)
+    return _query_snaps(sceneobjects, screen_point, radius=radius, project=project, is_visible=is_visible, include_linear_points=False)
+
+
+def _query_snaps(
+    sceneobjects: Iterable[SceneObject],
+    screen_point: ScreenPoint,
+    *,
+    radius: float,
+    project: ProjectionProvider,
+    is_visible: VisibilityProvider | None,
+    include_linear_points: bool,
+) -> SnapQuery:
     candidates: list[_Candidate] = []
-    for sceneobject in objects:
+    for sceneobject in tuple(sceneobjects):
         if not sceneobject.show:
             continue
-        candidates.extend(_object_candidates(sceneobject, screen_point, project))
+        candidates.extend(_object_candidates(sceneobject, screen_point, project, include_linear_points=include_linear_points))
     points = tuple(candidate.result() for candidate in candidates)
 
     eligible = (candidate for candidate in candidates if candidate.screen_distance <= radius and (is_visible is None or is_visible(candidate.projection)))
@@ -258,6 +286,8 @@ def _object_candidates(
     sceneobject: SceneObject,
     screen_point: ScreenPoint,
     project: ProjectionProvider,
+    *,
+    include_linear_points: bool,
 ) -> Iterable[_Candidate]:
     try:
         item = sceneobject.item
@@ -277,6 +307,10 @@ def _object_candidates(
     if isinstance(item, Graph):
         points = ((key, item.node_point(key).transformed(transformation)) for key in item.nodes())
         return _network_candidates(sceneobject.guid, SnapKind.NODE, points, screen_point, project)
+    if include_linear_points and isinstance(item, (Line, Polyline)):
+        kind = SnapKind.LINE_ENDPOINT if isinstance(item, Line) else SnapKind.POLYLINE_VERTEX
+        points = ((index, point.transformed(transformation)) for index, point in enumerate(item))
+        return _network_candidates(sceneobject.guid, kind, points, screen_point, project)
     return ()
 
 
@@ -325,7 +359,9 @@ def _point_candidate_from_projection(
         return None
     component: ComponentKey | None = None
     association_error = None
-    if kind in {SnapKind.VERTEX, SnapKind.NODE}:
+    if kind is SnapKind.POLYLINE_VERTEX:
+        association_error = _POLYLINE_ASSOCIATION_ERROR
+    elif kind is not SnapKind.POINT:
         if _is_component_key(raw_component):
             component = raw_component
         else:

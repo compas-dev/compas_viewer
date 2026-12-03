@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,11 +18,16 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QDialog
+from PySide6.QtWidgets import QDialogButtonBox
 from PySide6.QtWidgets import QFileDialog
 from PySide6.QtWidgets import QInputDialog
+from PySide6.QtWidgets import QListWidget
 from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QVBoxLayout
 
 from compas.colors import Color
+from compas.data import DataDecoder
 from compas.data import json_dump
 from compas.data import json_load
 from compas.datastructures import Datastructure
@@ -47,8 +53,20 @@ from compas.scene import SceneObject
 from compas_viewer._scalar_measurement import ScalarMeasurementError
 from compas_viewer._scalar_measurement import ScalarMeasurementKind
 from compas_viewer._scalar_measurement import UnsupportedScalarMeasurementError
+from compas_viewer._scene_document import list_scene_revisions
+from compas_viewer._scene_document import read_scene_document
+from compas_viewer._scene_document import read_scene_revision
+from compas_viewer._scene_document import restore_previous_scene_document
+from compas_viewer._scene_document import restore_scene_revision
+from compas_viewer._scene_document import save_scene_document
+from compas_viewer.selection import _window_instance_colors
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from PySide6.QtWidgets import QWidget
+
+    from compas.data import Data
     from compas_viewer import Viewer
     from compas_viewer.components.viewersettings import SettingsSection
     from compas_viewer.scene.sceneobject import ViewerSceneObject
@@ -329,6 +347,9 @@ def change_view(viewer: "Viewer", mode: Literal["perspective", "top", "front", "
         Camera view to activate.
 
     """
+    if getattr(viewer, "_slice_viewport", None) is not None:
+        viewer.state.set("renderer.view", mode)
+        return
     viewer.renderer.view = mode
     viewer.renderer.update()
 
@@ -528,6 +549,9 @@ def zoom_extents(viewer: "Viewer") -> None:
         Viewer whose visible scene extents should be framed.
 
     """
+    if (viewport := getattr(viewer, "_slice_viewport", None)) is not None:
+        viewport.zoom_extents()
+        return
     objects = [viewer.scene.render_object(obj) for obj in viewer.scene.objects]
     _zoom_objects(viewer, objects)
 
@@ -792,18 +816,32 @@ def select_object(viewer: "Viewer", event: QMouseEvent) -> None:
         Mouse event identifying the screen position.
 
     """
-    etype = event.type()
+    _select_at_pointer(viewer, event, additive=False)
 
-    if etype == QEvent.Type.MouseButtonPress:
+
+def _select_at_pointer(viewer: "Viewer", event: QMouseEvent, *, additive: bool) -> None:
+    display = getattr(viewer, "_scene_display", None)
+    if display is not None:
+        if event.type() != QEvent.Type.MouseButtonRelease:
+            return
+        position = event.position().toPoint()
+        selected_obj = display.pick(position.x(), position.y())
+    else:
+        if event.type() != QEvent.Type.MouseButtonPress:
+            return
         x = viewer.mouse.last_pos.x()
         y = viewer.mouse.last_pos.y()
         instance_color = viewer.renderer.read_instance_color((x, y, x, y))
         selected_obj = _object_from_instance_colors(viewer, instance_color)
-        if selected_obj is None:
-            viewer.state.selection.clear()
-            viewer.state.annotation_selection.clear()
-        else:
-            viewer.state.selection.replace((selected_obj,))
+
+    if additive:
+        if selected_obj is not None:
+            viewer.state.selection.add(selected_obj)
+    elif selected_obj is None:
+        viewer.state.selection.clear()
+        viewer.state.annotation_selection.clear()
+    else:
+        viewer.state.selection.replace((selected_obj,))
 
 
 select_object_cmd = Command(title="Select Object", callback=select_object, mousebinding="LEFT")
@@ -814,26 +852,6 @@ def _object_from_instance_colors(viewer: "Viewer", pixels: NDArray[np.uint8]) ->
     colors, counts = unique(pixels, axis=0, return_counts=True)
     candidates = [(int(count), viewer.scene.instance_colors.get((int(color[0]), int(color[1]), int(color[2])))) for color, count in zip(colors, counts, strict=True)]
     return max((candidate for candidate in candidates if candidate[1] is not None), default=(0, None), key=lambda candidate: candidate[0])[1]
-
-
-def _window_instance_colors(
-    viewer: "Viewer",
-    inside_pixels: NDArray[np.uint8],
-    all_pixels: NDArray[np.uint8] | None = None,
-) -> set[tuple[int, int, int]]:
-    """Resolve crossing or fully-contained colors from instance-map pixels."""
-    inside_colors, inside_counts = unique(inside_pixels, axis=0, return_counts=True)
-    inside = {
-        (int(color[0]), int(color[1]), int(color[2])): int(count)
-        for color, count in zip(inside_colors, inside_counts, strict=True)
-        if (int(color[0]), int(color[1]), int(color[2])) in viewer.scene.instance_colors
-    }
-    if all_pixels is None:
-        return set(inside)
-
-    all_colors, all_counts = unique(all_pixels, axis=0, return_counts=True)
-    totals = {(int(color[0]), int(color[1]), int(color[2])): int(count) for color, count in zip(all_colors, all_counts, strict=True)}
-    return {color for color, count in inside.items() if count == totals.get(color)}
 
 
 def select_multiple(viewer: "Viewer", event: QMouseEvent) -> None:
@@ -847,15 +865,7 @@ def select_multiple(viewer: "Viewer", event: QMouseEvent) -> None:
         Mouse event identifying the screen position.
 
     """
-    etype = event.type()
-
-    if etype == QEvent.Type.MouseButtonPress:
-        x = viewer.mouse.last_pos.x()
-        y = viewer.mouse.last_pos.y()
-        instance_color = viewer.renderer.read_instance_color((x, y, x, y))
-        selected_obj = _object_from_instance_colors(viewer, instance_color)
-        if selected_obj:
-            viewer.state.selection.add(selected_obj)
+    _select_at_pointer(viewer, event, additive=True)
 
 
 select_multiple_cmd = Command(title="Add to Selection", callback=select_multiple, mousebinding="LEFT + CTRL")
@@ -906,9 +916,9 @@ def select_window(viewer: "Viewer", event: QMouseEvent) -> None:
         else:
             instance_color = viewer.renderer.read_instance_color(box)
             all_instance_colors = None
-        selected_colors = _window_instance_colors(viewer, instance_color, all_instance_colors)
-
-        selected = [obj for color, obj in viewer.scene.instance_colors.items() if color in selected_colors]
+        registered = viewer.scene.instance_colors
+        selected_colors = _window_instance_colors(registered, instance_color, all_instance_colors)
+        selected = [obj for color, obj in registered.items() if color in selected_colors]
         if not viewer.state.selection.replace(selected):
             viewer.renderer.update()
 
@@ -1146,7 +1156,14 @@ def clear_scene(viewer: "Viewer") -> None:
 clear_scene_cmd = Command(title="Clear Scene", callback=clear_scene)
 
 
-def load_from_file(viewer: "Viewer", filepath: str | Path) -> bool:
+class _CoreSceneDecoder(DataDecoder):
+    def object_hook(self, o: dict[Any, Any]) -> Any:
+        if o.get("dtype") == "compas_viewer.scene/ViewerScene":
+            return Scene.__jsonload__(o["data"], guid=o.get("guid"), name=o.get("name"))
+        return super().object_hook(o)
+
+
+def load_from_file(viewer: "Viewer", filepath: str | Path, *, items: "Iterable[Data]" = ()) -> bool:
     """Load a scene or geometries from a JSON file.
 
     Parameters
@@ -1154,7 +1171,10 @@ def load_from_file(viewer: "Viewer", filepath: str | Path) -> bool:
     viewer
         The viewer instance.
     filepath
-        Path to the JSON file containing the scene.
+        Path to the JSON file containing the scene. The opt-in viewport can
+        open `scene.json` in a `.scene` directory with GUID-addressed data.
+    items
+        Independently loaded data referenced by a standalone Scene file.
 
     Returns
     -------
@@ -1163,8 +1183,27 @@ def load_from_file(viewer: "Viewer", filepath: str | Path) -> bool:
 
     """
     try:
-        obj = json_load(Path(filepath))
+        path = Path(filepath)
+        if getattr(viewer, "_scene_display", None) is not None:
+            if path.name == "scene.json" and path.parent.suffix == ".scene":
+                document_path = path.resolve()
+                viewer._attach_core_scene(read_scene_document(document_path), document_path=document_path)
+                return True
+
+            with path.open(encoding="utf-8") as stream:
+                scene = json.load(stream, cls=_CoreSceneDecoder)
+            if not isinstance(scene, Scene):
+                raise TypeError("The new viewport expects a Scene file.")
+            scene.bind_many(items)
+            for entry in scene.annotations:
+                if entry.show:
+                    scene.item(entry.item_guid, object_guid=entry.guid)
+            viewer._attach_core_scene(scene)
+            return True
+
+        obj = json_load(path)
         if isinstance(obj, Scene):
+            obj.bind_many(items)
             clear_scene(viewer)
             viewer.scene = obj
             viewer.renderer.rebuild_buffers()
@@ -1204,8 +1243,110 @@ def load_scene(viewer: "Viewer") -> None:
 load_scene_cmd = Command(title="Load Scene", callback=load_scene)
 
 
+def open_previous_revision(viewer: "Viewer") -> None:
+    """Open the active Scene document's previous revision for inspection."""
+    path = viewer._scene_document_path
+    if path is None:
+        QMessageBox.warning(viewer.ui.window.widget, "Open Previous Revision", "Open a Scene document before choosing a previous revision.")
+        return
+    try:
+        scene = read_scene_document(path, previous=True)
+        viewer._attach_core_scene(scene, document_path=path, historical=True)
+    except Exception as error:
+        QMessageBox.warning(viewer.ui.window.widget, "Open Previous Revision", str(error))
+
+
+open_previous_revision_cmd = Command(title="Open Previous Revision", callback=open_previous_revision)
+
+
+def restore_previous_revision(viewer: "Viewer") -> None:
+    """Restore the active document's previous Scene as a new saved revision."""
+    path = viewer._scene_document_path
+    if path is None:
+        QMessageBox.warning(viewer.ui.window.widget, "Restore Previous Revision", "Open a Scene document before restoring a revision.")
+        return
+    try:
+        scene = restore_previous_scene_document(path)
+    except Exception as error:
+        QMessageBox.warning(viewer.ui.window.widget, "Restore Previous Revision", str(error))
+        return
+    try:
+        viewer._attach_core_scene(scene, document_path=path)
+    except Exception as error:
+        QMessageBox.warning(viewer.ui.window.widget, "Restore Previous Revision", f"The revision was saved, but Viewer could not display it. {error}")
+
+
+restore_previous_revision_cmd = Command(title="Restore Previous Revision", callback=restore_previous_revision)
+
+
+def _choose_scene_revision(parent: "QWidget", revisions: tuple[str, ...]) -> tuple[str, bool] | None:
+    dialog = QDialog(parent)
+    dialog.setWindowTitle("Revision History")
+    layout = QVBoxLayout(dialog)
+    entries = QListWidget(dialog)
+    for row, revision in enumerate(revisions):
+        label = "Base revision" if revision == "base" else f"Revision {len(revisions) - row}"
+        entries.addItem(f"{label} (latest)" if row == 0 else label)
+    layout.addWidget(entries)
+
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Open | QDialogButtonBox.StandardButton.Close, dialog)
+    restore_button = buttons.addButton("Restore as Latest", QDialogButtonBox.ButtonRole.ActionRole)
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    layout.addWidget(buttons)
+    dialog.resize(400, 300)
+
+    restore = False
+
+    def restore_selected() -> None:
+        nonlocal restore
+        restore = True
+        dialog.accept()
+
+    restore_button.clicked.connect(restore_selected)
+    entries.currentRowChanged.connect(lambda row: restore_button.setEnabled(row > 0))
+    entries.setCurrentRow(0)
+    restore_button.setEnabled(False)
+    try:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return revisions[entries.currentRow()], restore
+    finally:
+        dialog.deleteLater()
+
+
+def show_revision_history(viewer: "Viewer") -> None:
+    """Open or restore a saved revision of the current Scene document."""
+    path = viewer._scene_document_path
+    parent = viewer.ui.window.widget
+    if path is None:
+        QMessageBox.warning(parent, "Revision History", "Open a Scene document to view its revision history.")
+        return
+    try:
+        selection = _choose_scene_revision(parent, list_scene_revisions(path))
+        if selection is None:
+            return
+        revision, restore = selection
+        if restore:
+            scene = restore_scene_revision(path, revision)
+            latest = True
+        else:
+            scene, latest = read_scene_revision(path, revision)
+    except Exception as error:
+        QMessageBox.warning(parent, "Revision History", str(error))
+        return
+    try:
+        viewer._attach_core_scene(scene, document_path=path, historical=not latest)
+    except Exception as error:
+        message = f"The revision was saved, but Viewer could not display it. {error}" if restore else str(error)
+        QMessageBox.warning(parent, "Revision History", message)
+
+
+show_revision_history_cmd = Command(title="Revision History", callback=show_revision_history)
+
+
 def save_scene(viewer: "Viewer") -> None:
-    """Save the scene to a user-selected JSON file.
+    """Save the open Scene document or export a standalone Scene JSON file.
 
     Parameters
     ----------
@@ -1213,6 +1354,20 @@ def save_scene(viewer: "Viewer") -> None:
         Viewer whose scene should be saved.
 
     """
+    if getattr(viewer, "_scene_display", None) is not None:
+        path = viewer._scene_document_path
+        if path is None:
+            QMessageBox.warning(viewer.ui.window.widget, "Save Scene", "Open a Scene document before saving.")
+            return
+        if viewer._scene_document_historical:
+            QMessageBox.warning(viewer.ui.window.widget, "Save Scene", "Open the latest revision to save changes to this document.")
+            return
+        try:
+            save_scene_document(path, viewer._document)
+        except Exception as error:
+            QMessageBox.warning(viewer.ui.window.widget, "Save Scene", str(error))
+        return
+
     filepath, _ = QFileDialog.getSaveFileName(parent=viewer.ui.window.widget, filter="JSON files (*.json)")
     if not filepath:
         return
@@ -1402,6 +1557,9 @@ def builtin_commands() -> dict[str, Command]:
         "viewer.inspect_selected_volume": inspect_selected_volume_cmd,
         "viewer.isolate_selected": isolate_selected_cmd,
         "viewer.load_scene": load_scene_cmd,
+        "viewer.open_previous_revision": open_previous_revision_cmd,
+        "viewer.restore_previous_revision": restore_previous_revision_cmd,
+        "viewer.show_revision_history": show_revision_history_cmd,
         "viewer.modify_selected": modify_selected_cmd,
         "viewer.open_url": open_url_cmd,
         "viewer.pan_view": pan_view_cmd,

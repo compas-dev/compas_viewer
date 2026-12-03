@@ -30,7 +30,7 @@ from compas_viewer.commands import toggle_grid
 from compas_viewer.commands import zoom_extents
 from compas_viewer.commands import zoom_selected
 from compas_viewer.commands import _object_from_instance_colors
-from compas_viewer.commands import _window_instance_colors
+from compas_viewer.selection import _window_instance_colors
 from compas_viewer.config import Config
 from compas_viewer.state import ViewerState
 
@@ -279,12 +279,12 @@ def test_instance_color_resolution_ignores_background_pixels():
 def test_window_instance_colors_distinguish_contained_and_crossing_selection():
     contained = (10, 20, 30)
     crossing = (40, 50, 60)
-    viewer = SimpleNamespace(scene=SimpleNamespace(instance_colors={contained: object(), crossing: object()}))
+    registered = {contained, crossing}
     inside = np.array([contained, contained, crossing, (0, 0, 0)], dtype=np.uint8)
     complete_map = np.array([contained, contained, crossing, crossing, crossing, (0, 0, 0)], dtype=np.uint8)
 
-    assert _window_instance_colors(viewer, inside) == {contained, crossing}
-    assert _window_instance_colors(viewer, inside, complete_map) == {contained}
+    assert _window_instance_colors(registered, inside) == {contained, crossing}
+    assert _window_instance_colors(registered, inside, complete_map) == {contained}
 
 
 def test_isolate_selected_keeps_ancestors_visible():

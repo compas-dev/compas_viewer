@@ -1,10 +1,14 @@
 import numpy as np
+import pytest
+from unittest.mock import call
 from unittest.mock import Mock
 
 from compas.colors import Color
 from compas.datastructures import Graph
 from compas.datastructures import Mesh
+from compas_viewer import gl
 from compas_viewer.scene import ViewerScene
+from compas_viewer.scene import buffermanager
 from compas_viewer.scene.buffermanager import BufferManager
 
 
@@ -26,6 +30,60 @@ class BufferedObject:
         self.opacity = object_opacity
         self.pointsize = 1.0
         self.linewidth = 1.0
+
+
+def test_texture_buffer_cleanup_deletes_storage_and_restores_binding(monkeypatch):
+    opengl = Mock()
+    opengl.glGetIntegerv.return_value = 12
+    opengl.glGetTexLevelParameteriv.return_value = 21
+    monkeypatch.setattr(gl, "GL", opengl)
+
+    gl.delete_texture_buffer(11)
+
+    assert opengl.glBindTexture.call_args_list == [call(opengl.GL_TEXTURE_BUFFER, 11), call(opengl.GL_TEXTURE_BUFFER, 12)]
+    opengl.glDeleteTextures.assert_called_once_with(1, [11])
+    opengl.glDeleteBuffers.assert_called_once_with(1, [21])
+
+
+def test_texture_buffer_failure_releases_texture_and_storage(monkeypatch):
+    opengl = Mock()
+    opengl.glGenTextures.return_value = 11
+    opengl.glGenBuffers.return_value = 21
+    opengl.glTexBuffer.side_effect = RuntimeError("attach failed")
+    monkeypatch.setattr(gl, "GL", opengl)
+
+    with pytest.raises(RuntimeError, match="attach failed"):
+        gl.make_texture_buffer(np.zeros(4, dtype=np.float32))
+
+    opengl.glDeleteTextures.assert_called_once_with(1, [11])
+    opengl.glDeleteBuffers.assert_called_once_with(1, [21])
+
+
+def test_buffer_replacement_releases_partial_allocations_and_keeps_cpu_data(monkeypatch):
+    manager = BufferManager()
+    drawing = BufferedObject([[0, 0, 0]], [0])
+    manager.add_object(drawing)
+    make_texture = Mock(side_effect=[11, 12, 13, RuntimeError("allocation failed")])
+    delete_texture = Mock()
+    delete_buffer = Mock()
+    monkeypatch.setattr(buffermanager, "make_texture_buffer", make_texture)
+    monkeypatch.setattr(buffermanager, "delete_texture_buffer", delete_texture)
+    monkeypatch.setattr(buffermanager, "make_vertex_buffer", Mock(side_effect=[21, 22, 23]))
+    monkeypatch.setattr(buffermanager, "make_index_buffer", Mock(return_value=24))
+    monkeypatch.setattr(buffermanager.GL, "glDeleteBuffers", delete_buffer)
+    manager.create_buffers()
+
+    with pytest.raises(RuntimeError, match="allocation failed"):
+        manager.create_buffers()
+
+    assert delete_texture.call_args_list == [call(11), call(12), call(13)]
+    delete_buffer.assert_called_once_with(4, [21, 22, 23, 24])
+    assert drawing in manager.objects
+    np.testing.assert_array_equal(manager.elements["_points_data"], [0])
+    manager.clear()
+    manager.clear()
+    assert delete_texture.call_count == 3
+    assert delete_buffer.call_count == 1
 
 
 def test_buffer_manager_counts_vertices_in_flat_position_arrays():
@@ -52,6 +110,37 @@ def test_buffer_manager_offsets_indexed_triangles_without_expanding_vertices():
     np.testing.assert_array_equal(manager.elements["_frontfaces_data"], [0, 1, 2, 3, 5, 4])
     np.testing.assert_array_equal(manager.object_indices["_frontfaces_data"], [0, 0, 0, 1, 1, 1])
     assert manager.positions["_frontfaces_data"].size == 18
+
+
+@pytest.mark.parametrize("face_type", ["_frontfaces_data", "_backfaces_data"])
+def test_smooth_face_normals_align_with_flat_geometry_and_are_released(monkeypatch, face_type):
+    manager = BufferManager()
+    positions = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
+    flat_before = BufferedObject(positions, [[0, 1, 2]], face_type)
+    smooth = BufferedObject(positions, [[0, 1, 2]], face_type)
+    flat_after = BufferedObject(positions, [[0, 1, 2]], face_type)
+    normals = [[0, 0, 1], [1, 0, 1], [0, 1, 1]]
+    setattr(smooth, face_type.removesuffix("_data") + "_normals", normals)
+    make_vertex = Mock(side_effect=[21, 22, 23, 24])
+    delete_buffers = Mock()
+    monkeypatch.setattr(buffermanager, "make_texture_buffer", Mock(side_effect=[11, 12]))
+    monkeypatch.setattr(buffermanager, "make_vertex_buffer", make_vertex)
+    monkeypatch.setattr(buffermanager, "make_index_buffer", Mock(side_effect=[25, 26]))
+    monkeypatch.setattr(buffermanager, "delete_texture_buffer", Mock())
+    monkeypatch.setattr(buffermanager.GL, "glDeleteBuffers", delete_buffers)
+
+    manager.add_object(flat_before)
+    assert manager.face_normals == {}
+    manager.add_object(smooth)
+    manager.add_object(flat_after)
+    manager.create_buffers()
+
+    uploaded = make_vertex.call_args.args[0]
+    np.testing.assert_array_equal(uploaded.reshape(-1, 3), [[0, 0, 0]] * 3 + normals + [[0, 0, 0]] * 3)
+    assert manager.buffer_ids[face_type]["normals"] == 24
+    manager.clear()
+    delete_buffers.assert_called_once_with(6, [21, 22, 23, 24, 25, 26])
+    assert manager.face_normals == {}
 
 
 def test_buffer_manager_partitions_complete_triangles_and_preserves_offsets():

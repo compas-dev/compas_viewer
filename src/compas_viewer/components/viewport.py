@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from PySide6.QtCore import QEvent
 from PySide6.QtCore import QObject
 from PySide6.QtCore import QRect
@@ -34,6 +36,9 @@ from compas_viewer.renderer import Renderer
 
 from .mainwindow import MainWindow
 from .sidebar import SideBarRight
+
+if TYPE_CHECKING:
+    from compas_viewer.renderer._viewport import Viewport
 
 
 class _ViewportMenuButton(QToolButton):
@@ -183,7 +188,7 @@ class _ViewportMenu(QMenu):
 class _OverlayCanvas(QWidget, Base):
     """Paint transient 2D feedback above the OpenGL renderer."""
 
-    def __init__(self, renderer: Renderer, parent: QWidget | None = None) -> None:
+    def __init__(self, renderer: "Renderer | Viewport", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.renderer = renderer
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -360,21 +365,26 @@ class ViewPort(Component):
 
     """
 
-    def __init__(self, window: MainWindow) -> None:
+    def __init__(self, window: MainWindow, drawing_widget: "Viewport | None" = None) -> None:
         super().__init__()
         self.widget = QSplitter()
-        self.renderer = Renderer()
-        self._canvas = _ViewportCanvas(self.renderer)
+        self._renderer: Renderer | None = None
+        if drawing_widget is None:
+            self._renderer = Renderer()
+            self._canvas = _ViewportCanvas(self._renderer)
+            self._view_control = self._canvas.view_control
+            self.drawing_widget: Renderer | Viewport = self._renderer
+        else:
+            self._canvas = QWidget()
+            self.drawing_widget = drawing_widget
         self._canvas_layout = QStackedLayout(self._canvas)
         self._canvas_layout.setContentsMargins(0, 0, 0, 0)
         self._canvas_layout.setStackingMode(QStackedLayout.StackingMode.StackAll)
-        self._canvas_layout.addWidget(self.renderer)
-        self._overlay_canvas = _OverlayCanvas(self.renderer)
+        self._canvas_layout.addWidget(self.drawing_widget)
+        self._overlay_canvas = _OverlayCanvas(self.drawing_widget)
         self._canvas_layout.addWidget(self._overlay_canvas)
         self._canvas_layout.setCurrentWidget(self._overlay_canvas)
-        self._view_control = self._canvas.view_control
-        self._view_control.raise_()
-        self.renderer.frameSwapped.connect(self.update_overlays)
+        self.drawing_widget.frameSwapped.connect(self.update_overlays)
         self.update_overlays()
         self.widget.addWidget(self._canvas)
         self.sidebar = SideBarRight(self)
@@ -386,7 +396,15 @@ class ViewPort(Component):
         self.widget.setStretchFactor(1, 0)
         window.widget.setCentralWidget(self.widget)
 
+    @property
+    def renderer(self) -> Renderer:
+        """Return the renderer used by the default Viewer path."""
+        if self._renderer is None:
+            raise RuntimeError("This command requires the default Viewer renderer.")
+        return self._renderer
+
     def update_overlays(self) -> None:
         """Synchronize and repaint transient screen overlays."""
         self._overlay_canvas.sync()
-        self._view_control.raise_()
+        if self._renderer is not None:
+            self._view_control.raise_()

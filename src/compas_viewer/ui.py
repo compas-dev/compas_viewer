@@ -1,3 +1,5 @@
+from typing import TYPE_CHECKING
+
 from compas_viewer.base import Base
 
 from .components.mainwindow import MainWindow
@@ -9,6 +11,9 @@ from .components.toolbar import ToolBar
 from .components.viewersettings import ViewerSettings
 from .components.viewport import ViewPort
 
+if TYPE_CHECKING:
+    from compas_viewer.renderer._viewport import Viewport
+
 
 class UI(Base):
     """Compose and initialize the Viewer's owned Qt interface.
@@ -19,14 +24,14 @@ class UI(Base):
 
     """
 
-    def __init__(self) -> None:
+    def __init__(self, drawing_widget: "Viewport | None" = None) -> None:
         """Construct the main interface and the initially hidden settings window."""
         self.window = MainWindow()
-        self.menubar = MenuBar(self.window)
+        self.menubar = MenuBar(self.window) if drawing_widget is None else MenuBar(self.window, _contextual_delete=False)
         self.toolbar = ToolBar(self.window)
         self.statusbar = StatusBar(self.window)
         self.sidedock = SideDock(self.window)
-        self.viewport = ViewPort(self.window)
+        self.viewport = ViewPort(self.window, drawing_widget)
         self._settings = ViewerSettings(self.window, self.viewport)
         self.menubar.bind_sidebar(self.sidebar)
 
