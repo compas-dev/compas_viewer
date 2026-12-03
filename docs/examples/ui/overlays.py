@@ -10,7 +10,7 @@ config = Config()
 config.measurement.unit = "m"
 config.measurement.precision = 2
 
-viewer = Viewer(config=config)
+viewer = Viewer(config=config, _standalone_viewport=True)
 
 viewer.scene.add(Box(1), surfacecolor=Color.red())
 

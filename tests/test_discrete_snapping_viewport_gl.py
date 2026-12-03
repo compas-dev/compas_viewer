@@ -112,7 +112,7 @@ def _run_native(backend, kind):
         first = scene.add(Point(-2, -1, 0), parent=parent, show_points=True)
         last = scene.add(end, show_points=True)
         hidden = Point(0, 1, 0)
-        scene.add(hidden, show_points=False)
+        scene.add(hidden, show=False)
         covered = Point(2, 1, 0)
         scene.add(covered, show_points=True)
         occluder = Mesh.from_vertices_and_faces([(1.6, 0.6, 1), (2.4, 0.6, 1), (2.4, 1.4, 1), (1.6, 1.4, 1)], [(0, 1, 2, 3)])
@@ -311,12 +311,12 @@ def _check_linear_snaps(viewer, attach, project, hover, click):
         control = next(child for child in panel.children if getattr(child, "label", None) is not None and child.label.text() == label)
         control.checkbox.setChecked(checked)
 
-    toggle(polyline_entry, "Show lines", False)
+    toggle(polyline_entry, "Show stroke", False)
     assert state.hover_snap is None and not state.available_points
     assert hover(project(bend)) is None
     toggle(polyline_entry, "Show points", True)
     assert hover(project(bend)).point == bend
-    toggle(polyline_entry, "Show lines", True)
+    toggle(polyline_entry, "Show stroke", True)
     toggle(polyline_entry, "Show points", False)
     toggle(group, "Show", False)
     assert hover(project(start)) is None
@@ -436,13 +436,9 @@ def _check_live_settings(viewer, attach, project, hover, click):
     assert hover(project(start)) is None
     set_checked(group, "Show", True)
     assert hover(project(start)).object_guid == entry.guid
-    set_checked(entry, "Show points", False)
+    set_checked(entry, "Visible", False)
     assert hover(project(start)) is None
-    set_checked(entry, "Show points", True)
-    assert hover(project(start)).object_guid == entry.guid
-    set_checked(entry, "Show", False)
-    assert hover(project(start)) is None
-    set_checked(entry, "Show", True)
+    set_checked(entry, "Visible", True)
     assert hover(project(start)).object_guid == entry.guid
 
     assert not mesh_entry.show_vertices and hover(project(vertex)).object_guid == mesh_entry.guid

@@ -15,6 +15,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtGui import QPainter
 from PySide6.QtGui import QPaintEvent
+from PySide6.QtGui import QPalette
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import QApplication
@@ -120,7 +121,10 @@ class _ViewportMenuButton(QToolButton):
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802
         """Paint native framing with separate text and centered arrow regions."""
         painter = QStylePainter(self)
-        painter.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, self._frame_option())
+        frame = self._frame_option()
+        # Native tool buttons can be translucent over the OpenGL canvas.
+        painter.fillRect(frame.rect, frame.palette.brush(QPalette.ColorRole.Button))
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ToolButton, frame)
         text_rect, indicator_rect = self._presentation_rects()
         painter.drawItemText(
             text_rect,
@@ -223,7 +227,7 @@ class _ViewControl(QWidget, Base):
     _VIEWS = ("perspective", "top", "front", "right", "ortho")
     _RENDER_MODES = ("shaded", "lighted", "ghosted", "wireframe")
 
-    def __init__(self, renderer: Renderer, parent: QWidget | None = None) -> None:
+    def __init__(self, renderer: QWidget, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.renderer = renderer
         self.setObjectName("viewport_view_control")
@@ -342,7 +346,7 @@ class _ViewControl(QWidget, Base):
 class _ViewportCanvas(QWidget):
     """Own renderer layers and position private interactive viewport chrome."""
 
-    def __init__(self, renderer: Renderer) -> None:
+    def __init__(self, renderer: QWidget) -> None:
         super().__init__()
         self.view_control = _ViewControl(renderer, self)
 
@@ -371,12 +375,11 @@ class ViewPort(Component):
         self._renderer: Renderer | None = None
         if drawing_widget is None:
             self._renderer = Renderer()
-            self._canvas = _ViewportCanvas(self._renderer)
-            self._view_control = self._canvas.view_control
             self.drawing_widget: Renderer | Viewport = self._renderer
         else:
-            self._canvas = QWidget()
             self.drawing_widget = drawing_widget
+        self._canvas = _ViewportCanvas(self.drawing_widget)
+        self._view_control = self._canvas.view_control
         self._canvas_layout = QStackedLayout(self._canvas)
         self._canvas_layout.setContentsMargins(0, 0, 0, 0)
         self._canvas_layout.setStackingMode(QStackedLayout.StackingMode.StackAll)
@@ -406,5 +409,4 @@ class ViewPort(Component):
     def update_overlays(self) -> None:
         """Synchronize and repaint transient screen overlays."""
         self._overlay_canvas.sync()
-        if self._renderer is not None:
-            self._view_control.raise_()
+        self._view_control.raise_()

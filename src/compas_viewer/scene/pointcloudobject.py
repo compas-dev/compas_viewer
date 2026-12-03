@@ -10,5 +10,10 @@ class PointcloudObject(GeometryObject):
     """Viewer scene object for displaying COMPAS Pointcloud geometry."""
 
     @property
+    def show_points(self) -> bool:
+        """Use the point channel whenever the occurrence is visible."""
+        return True
+
+    @property
     def points(self) -> list[Point]:
         return cast(Pointcloud, self.geometry).points

@@ -17,7 +17,9 @@ class DisplaySetting(Container):
     def __init__(self, viewport: "ViewPort") -> None:
         super().__init__(container_type="scrollable", compact=True)
         self.viewport = viewport
-        self.renderer = viewport.renderer
+        self.renderer = getattr(viewport, "drawing_widget", None)
+        if self.renderer is None:
+            self.renderer = viewport.renderer
         self._state_controls: dict[str, BoundComponent[Any]] = {}
         self.viewer.state.changed.connect(self._on_state_changed)
         self.populate()
@@ -40,6 +42,8 @@ class DisplaySetting(Container):
         add_state_control("renderer.view", ChoiceEdit(self.renderer, "view", ["perspective", "top", "front", "right", "ortho"], title="View"))
         add_state_control("renderer.backgroundcolor", ColorPicker(self.renderer, "backgroundcolor", title="Background", action=notify("renderer.backgroundcolor")))
         add_state_control("renderer.selectioncolor", ColorPicker(renderer_config, "selectioncolor", title="Selection", action=notify("renderer.selectioncolor")))
+        if getattr(self.viewer, "_slice_viewport", None) is not None:
+            add_state_control("ui.appearance", ChoiceEdit(self.viewer.config.ui, "appearance", ["system", "light", "dark"], title="Theme", action=notify("ui.appearance")))
 
     def _on_state_changed(self, path: str, value: object) -> None:
         """Synchronize local form models with global viewer state."""

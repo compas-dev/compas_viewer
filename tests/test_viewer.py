@@ -409,6 +409,7 @@ def test_ui_init_applies_configured_startup_window_mode(fullscreen):
         viewer=SimpleNamespace(config=SimpleNamespace(window=SimpleNamespace(width=900, height=600, fullscreen=fullscreen))),
         window=SimpleNamespace(widget=window, resize=lambda width, height: size.append((width, height))),
         sidebar=SimpleNamespace(update=lambda: sidebar_updates.append(True)),
+        _settings=SimpleNamespace(_released=False),
     )
 
     UI.init(ui)

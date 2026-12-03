@@ -39,6 +39,8 @@ def _run_native(report_path: Path, curve_name: str) -> None:
 
     config = Config()
     config.renderer.show_grid = False
+    config.renderer.backgroundcolor = Color.black()
+    config.renderer.selectioncolor = Color.from_hex("#FF6A00")
     viewer = Viewer(config, _standalone_viewport=True)
     viewport = viewer._drawing_widget
     display = viewer._scene_display
@@ -64,7 +66,7 @@ def _run_native(report_path: Path, curve_name: str) -> None:
         placement = Translation.from_vector((-1.4, 0.55, 0.3))
         group = scene.add_group("Curve placement", transformation=placement)
         curve = curve_in_frame(Frame((0.2, 0.15, 0), (0, 1, 0), (-1, 0, 1)))
-        entry = scene.add(curve, parent=group, show_lines=False, linecolor=Color.red(), linewidth=4, pointcolor=Color.green(), pointsize=12)
+        entry = scene.add(curve, parent=group, linecolor=Color.red(), linewidth=4, pointcolor=Color.green(), pointsize=12)
         covered = curve.point_at(0.75).transformed(placement)
         x, y = covered.x, covered.y
         occluder = Mesh.from_vertices_and_faces([(x - 0.2, y - 0.2, 1.8), (x + 0.2, y - 0.2, 1.8), (x + 0.2, y + 0.2, 1.8), (x - 0.2, y + 0.2, 1.8)], [[0, 1, 2, 3]])
@@ -92,10 +94,10 @@ def _run_native(report_path: Path, curve_name: str) -> None:
             tree = viewer.ui.sidebar.sceneform.widget
             assert [row.node for row in tree.selectedItems()] == ([expected] if expected is not None else [])
 
-        def show_channel(label, visible):
+        def show_channel(attribute, visible):
             viewer.state.selection.replace((entry,))
             panel = viewer.ui.sidebar.object_setting
-            control = next(child for child in panel.children if getattr(child, "label", None) is not None and child.label.text() == label)
+            control = next(child for child in panel.children if getattr(getattr(child, "obj", None), "name", None) == attribute)
             control.checkbox.setChecked(visible)
             viewer.state.selection.replace(())
 
@@ -109,10 +111,11 @@ def _run_native(report_path: Path, curve_name: str) -> None:
         center = screen(curve.center.transformed(placement))
         assert pixel(rim) == (255, 0, 0)
         click(rim, entry)
+        assert pixel(rim) == config.renderer.selectioncolor.rgb255
         panel = viewer.ui.sidebar.object_setting
-        labels = {child.label.text() for child in panel.children if getattr(child, "label", None) is not None}
-        assert {"Show", "Show points", "Linecolor", "Linewidth"} <= labels
-        assert not {"Show lines", "Show surfaces", "Surfacecolor"} & labels
+        attributes = {child.obj.name for child in panel.children if hasattr(child, "obj")}
+        assert {"show", "show_lines", "show_points", "linecolor", "linewidth"} <= attributes
+        assert not {"show_surfaces", "surfacecolor"} & attributes
         click(center, None)
         click(screen(covered), blocker)
         snaps = display.query_snap_context_at((rim.x(), rim.y()), 18)
@@ -120,21 +123,32 @@ def _run_native(report_path: Path, curve_name: str) -> None:
 
         buffers = viewport._buffers[display._source]
         pick_ids = display._pick_colors.copy()
-        show_channel("Show points", True)
+        show_channel("show_points", True)
         assert pixel(center) == (0, 255, 0)
         click(center, entry)
+        assert pixel(center) == config.renderer.selectioncolor.rgb255
         click(rim, entry)
-        show_channel("Show", False)
+        show_channel("show_lines", False)
+        assert not entry.show_lines and entry.show_points
+        assert pixel(rim) == (0, 0, 0) and pixel(center) == (0, 255, 0)
+        click(rim, None)
+        click(center, entry)
+        show_channel("show", False)
         assert pixel(rim) == pixel(center) == (0, 0, 0)
         click(rim, None)
         click(center, None)
-        show_channel("Show", True)
+        show_channel("show", True)
+        click(rim, None)
+        click(center, entry)
+        show_channel("show_lines", True)
         click(rim, entry)
-        show_channel("Show points", False)
+        show_channel("show_points", False)
         click(center, None)
         assert viewport._buffers[display._source] is buffers and display._pick_colors == pick_ids
         assert entry.item is curve and scene.to_jsonstring() == saved
 
+        show_channel("show_points", True)
+        show_channel("show_lines", False)
         path = report_path.parent / "Curve.scene" / "scene.json"
         data = path.parent / "data"
         data.mkdir(parents=True)
@@ -144,7 +158,9 @@ def _run_native(report_path: Path, curve_name: str) -> None:
         assert load_from_file(viewer, path)
         reopened = viewer._document.object(entry.guid)
         assert type(reopened.item) is type(curve) and reopened.item.guid == curve.guid and reopened.item.__data__ == curve.__data__
-        click(rim, reopened)
+        assert reopened.show_points and not reopened.show_lines
+        click(rim, None)
+        click(center, reopened)
 
         # Put the outer side of the closure on the clicked pixel's sample row.
         # The two independently rendered segment ends leave a gap there.

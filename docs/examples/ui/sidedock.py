@@ -9,7 +9,7 @@ from compas_viewer.config import Config
 config = Config()
 config.ui.sidedock.show = True
 
-viewer = Viewer(config=config)
+viewer = Viewer(config=config, _standalone_viewport=True)
 box_object = viewer.scene.add(Box(1))
 
 

@@ -186,6 +186,11 @@ viewer.show()
 
 The Show column changes an object's visibility without removing it. Selection in the tree and selection in the viewport remain synchronized.
 
+To control sampling explicitly for a circle or another curve that provides
+`to_polyline`, add the sampled polyline. For example,
+`viewer.scene.add(Circle(1.0).to_polyline(n=32))` draws a 32-segment polyline.
+
+
 ## Transform objects and undo
 
 Use `transform_objects` when a script, command, or interactive tool should move
@@ -226,22 +231,30 @@ objects that share the same mesh.
 Object transforms and vertex moves share one edit history. A new edit after
 Undo clears the Redo history. **Edit → Undo** and **Edit → Redo** use the same
 history as the programmatic methods. In an opt-in Viewer Scene document,
-**Save Scene** publishes the current state as a saved revision.
+**Add Revision** captures the current state. **Save Scene** writes the working
+draft and the revisions already captured.
 
-Direct scene-object or represented-data mutation remains valid, but the Viewer
-cannot detect it automatically. Call the matching explicit refresh operation:
+Use the matching refresh operation after direct edits to an object, its data,
+or the scene tree.
 
 | Change | Operation |
 | --- | --- |
 | Coordinates, topology, or represented geometry | `viewer.refresh_geometry(objects)` |
 | Colors, visibility, opacity, or display sizes | `viewer.refresh_appearance(objects)` |
 | Direct local or world transformation assignment | `viewer.refresh_transform(objects)` |
-| Added, removed, or reparented scene objects | `viewer.refresh_hierarchy()` |
+| Direct tree edits or hierarchy changes to a supplied Core Scene | `viewer.refresh_hierarchy()` |
 
 Omit `objects` to refresh every object in the current scene. Transform refresh
 updates transformation data and world bounds without rebuilding geometry.
 Transform and hierarchy refresh clear Viewer edit history. Geometry and
 appearance refresh preserve it.
+
+`@viewer.on(interval=..., frames=...)` runs live updates in the displayed
+viewport. Access its camera through `viewer.camera`. Use the matching refresh
+above when a callback edits data or Scene object settings. Object Settings
+remains editable during geometry refreshes. Scripts that use `viewer.renderer`
+for camera, view mode, render mode, or repainting can use the same calls in
+either viewport.
 
 ## Save and restore scenes
 
@@ -263,6 +276,36 @@ GPU buffers, and renderer caches belong to the live Viewer session and are not
 serialized. See the [scene serialization example](examples/scene/serialization.md)
 for the complete step-by-step script.
 
+Use `viewer.scene` to populate the scene before calling `viewer.show()`. In the
+opt-in viewport, the working scene batches additions and removals made while
+the Viewer is running. The drawing and sidebar update when control returns to
+Qt. This applies to new working scenes and scenes opened through Viewer.
+`viewer.refresh_hierarchy()` updates the view immediately when needed and
+handles direct reparenting through the Core tree.
+
+The working scene accepts existing Viewer `add()` options such as
+`show_lines` and `linecolor` on a Mesh, as well as Core fields such as
+`show_edges` and `edgecolor`. An explicit Core field takes precedence when
+both are supplied.
+
+On the first **File → Save Scene**, choose a new directory with a `.scene`
+suffix. Viewer writes the Scene entry file and its referenced data there.
+Use **File → Open Scene** and select the directory’s `scene.json` to reopen
+the document. Keep the whole `.scene` directory together when moving it.
+
+**File → Revision History** is available as soon as the Scene opens. A new
+document begins with a **Baseline** and an editable **Working Draft**. Choose
+**File → Add Revision** to capture the draft before or after choosing a save
+location. In Revision History, select a recorded revision and choose **Switch**
+to inspect it. The revision opens read-only. Use **Return to Working Draft**
+in the sidebar or File menu to resume editing, including object colors.
+
+**Save Scene** writes the draft together with its recorded history. While
+browsing a revision, the same action is labeled **Save Working Draft** and
+keeps the revision on screen. The list of revisions changes through **Add
+Revision**. Reopening older Scene documents also shows their previously saved
+revisions.
+
 The opt-in Core Scene viewport displays a Box using its flat faces and
 boundary edges. After reopening a saved Scene document, clicking the Box
 selects its restored Scene object, which still references the Core Box.
@@ -271,12 +314,20 @@ Polygon, PlanarRegion, and Polyhedron display triangulated faces with their
 source edges and vertices. A PlanarRegion keeps its holes open, and
 **Show lines** traces the outside boundary and each hole boundary.
 
+New Spheres in the opt-in viewport start with faces visible. **Show wireframe**
+exposes the tessellation, and **Lighted** uses normals from the analytic
+sphere. **U Resolution** and **V Resolution** control the displayed mesh.
+
+Indexed `BufferGeometry` draws its supplied point, edge, and triangle channels
+with their vertex colors. Clicking one of these channels selects its owning
+Scene object.
+
 Frame displays colored axes at its Scene object's size. Turn on **Show point**
 to mark the Frame origin. Visible point markers cover their connected line
 ends within the same object. Other objects can still occlude the marker.
 Plane displays a square and normal at its Scene object's size. Vector displays
 an arrow from its Scene object's anchor, with a flat head that faces the camera
-and a base 45% as wide as its displayed height. Click a visible part of any
+and a base 60% as wide as its displayed height. Click a visible part of any
 of these objects to select its Scene entry.
 
 The viewport draws a Circle's outline with `Circle.to_polyline()` and shows
@@ -307,9 +358,33 @@ Select an object and open the **Object** tab to see:
 - Point size, line width, and opacity.
 - Constructor parameters detected on the underlying COMPAS data object.
 
+The inspector groups the applicable controls under **Visibility**, **Colors**,
+**Sizes**, and **Resolution**. Each object shows the sections it supports.
+
 Scene-object settings affect presentation. To edit the underlying geometry or data, select exactly one object and choose **Edit → Modify Parameters…**. The parameter form currently supports writable scalar values: booleans, integers, floating-point values, and strings. Applying a change regenerates the render data and bounding box.
 
 Complex parameters such as frames and collections are displayed as information but are not yet editable through the generic parameter form. Modify those objects in Python and call `refresh_geometry` for the affected scene objects when needed.
+
+For a Mesh, **Use vertex colors** in Object Settings colors the faces from
+the Scene object's vertex colors. Turn it off to use the face colors again.
+Both color assignments and the toggle are saved with the Scene object.
+
+### Point, curve, and Frame settings in the opt-in viewport
+
+These controls edit the selected Core Scene object. **Visible** hides or
+shows the whole object. The Scene document saves its visibility, channel
+toggles, colors, and sizes. A hidden object can be selected in the Scene tree
+and shown again after reopening the current document.
+
+| Object | Presentation controls |
+| --- | --- |
+| Point and Pointcloud | **Visible** controls the whole object. Point color, size, and opacity control its appearance. |
+| Curve, Line, Polyline | Stroke visibility, color, and width, plus independent point markers. Markers show centers, ends, or vertices according to the curve type. |
+| Frame | Axis visibility, width, and length, plus independent origin visibility, color, and size. Axis colors indicate their RGB directions. |
+
+**Scene → Add** starts Point markers and curve strokes on, Frame axes on,
+and curve markers and Frame origins off. New point and stroke colors use the
+active Viewer theme at creation. Saved colors remain part of the Scene.
 
 ## Edit datastructure element attributes
 
@@ -376,7 +451,7 @@ when a second valid winner is available. The 18-logical-pixel acquisition
 radius provides a pronounced but deterministic lock to the nearest eligible
 point.
 
-Only displayed discrete guidance is snappable: Point objects, Mesh vertices,
+The existing renderer offers discrete guidance for Point objects, Mesh vertices,
 and Graph nodes. A Mesh may expose all vertices as measurement guides while its
 ordinary vertex glyphs are off, provided a face or edge representation keeps
 the Mesh visibly represented. Hidden objects and Meshes with no visible
@@ -392,6 +467,11 @@ dimensions accept both types of snap. Associative dimensions can link to
 either Line endpoint.
 Polyline vertices lack persistent keys, so associative mode rejects those
 snaps and explains the reason.
+
+For a Circle center or Frame origin in the opt-in viewport, turn on **Show
+points** for the Circle or **Show origin** for the Frame in Object Settings.
+Click the visible marker with **Inspect Distance** or **Add Fixed Distance
+Dimension**. These markers are available as fixed coordinates.
 
 While a measurement is active, left-clicks belong to the measurement rather
 than ordinary selection. Clicking the background does not create an anchor or
@@ -503,6 +583,10 @@ controls:
 - Shaded, lighted, ghosted, and wireframe rendering.
 - Perspective, orthographic, and standard views.
 - Viewport background and selection colors.
+
+In the opt-in viewport, selected faces use the selection color. Edges and
+vertices use its `Color.contrast` while those faces are visible. With faces
+hidden or in wireframe, the edges and vertices use the selection color.
 
 The visible toolbar provides **Zoom Selected**, **Zoom Extents**, **Capture
 View**, and one **Measurement** menu. The measurement menu starts distance

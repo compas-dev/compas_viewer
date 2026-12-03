@@ -43,7 +43,7 @@ def _glyph_drawing(target: FrameObject | PlaneObject | VectorObject, *, vectorsi
     base = anchor + vector * (1 - vectorsize)
     tip = anchor + vector
     delta = vector * vectorsize
-    half_width_ratio = 0.225
+    half_width_ratio = 0.30
     color = target.linecolor or target.color
     # The vertex shader expands the two base vertices in the camera plane.
     return Drawing(

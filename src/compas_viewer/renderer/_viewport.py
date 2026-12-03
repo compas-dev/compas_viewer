@@ -25,10 +25,12 @@ from compas.scene import ComponentAnchor
 from compas.scene import GeometryObject
 from compas.scene import GraphObject
 from compas.scene import MeshObject
+from compas_viewer.config import CameraConfig
 from compas_viewer.config import Config
 from compas_viewer.gl import OffscreenBufferContext
 from compas_viewer.scene.annotationobject import DistanceDimensionRenderObject
 from compas_viewer.scene.buffermanager import BufferManager
+from compas_viewer.scene.gridobject import GridObject
 from compas_viewer.scene.runtime import create_annotation_render_object
 from compas_viewer.selection import _window_instance_colors
 from compas_viewer.snapping import SnapQuery
@@ -64,11 +66,14 @@ if TYPE_CHECKING:
     from compas.scene import Scene
     from compas.scene import SceneAnnotation
     from compas.scene import SceneObject
+    from compas_viewer.config import RendererConfig
     from compas_viewer.scene.annotationobject import WorldAnnotationRenderObject
     from compas_viewer.snapping import ProjectedPoint
+    from compas_viewer.state import ViewerState
 
     from ._drawing import Drawing
     from ._drawing import _DrawingSettings
+    from .renderer import RenderMode
     from .renderer import ViewMode
 
 
@@ -91,7 +96,14 @@ class Viewport(QOpenGLWidget):
 
     _NAVIGATION_BUTTONS = Qt.MouseButton.RightButton | Qt.MouseButton.MiddleButton
 
-    def __init__(self, *, lighted: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        lighted: bool = False,
+        state: "ViewerState | None" = None,
+        _automatic_background: "Callable[[], Color] | None" = None,
+        _preview_startup: bool = True,
+    ) -> None:
         super().__init__()
         self.setFormat(_viewport_surface_format())
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -100,12 +112,35 @@ class Viewport(QOpenGLWidget):
         self._selection_box = QRubberBand(QRubberBand.Shape.Rectangle, self)
         self._navigation_position: QPointF | None = None
 
-        self.view: ViewMode = "top"
-        self.camera = Camera(self, position=[0.0, 0.0, 5.0])
+        self._state = state
+        defaults = CameraConfig()
+        camera_config = state.config.camera if state is not None else defaults
+        default_pose = camera_config.position == defaults.position and camera_config.target == defaults.target
+        self._view: ViewMode = state.config.renderer.view if state is not None else "top"
+        if _preview_startup and default_pose and self._view == "perspective":
+            self._view = "top"
+        position = [0.0, 0.0, 5.0] if self._view == "top" and default_pose else camera_config.position
+        self.camera = Camera(
+            self,
+            fov=camera_config.fov,
+            near=camera_config.near,
+            far=camera_config.far,
+            position=position,
+            target=camera_config.target,
+            scale=camera_config.scale,
+            zoomdelta=camera_config.zoomdelta,
+            rotationdelta=camera_config.rotationdelta,
+            pandelta=camera_config.pandelta,
+        )
         self.camera._orthographic_depth = self.camera.far
-        self.camera.reset_position()
-        self._rendermode = "lighted" if lighted else "shaded"
+        if default_pose and self._view != "perspective":
+            self.camera.reset_position()
+        self._rendermode: RenderMode = "lighted" if lighted else "shaded"
+        self._backgroundcolor = Color.black()
+        self._automatic_background = _automatic_background
 
+        self._grid: GridObject | None = None
+        self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
         self._drawings: dict[Hashable, tuple[Drawing, ...]] = {}
         self._buffers: dict[Hashable, BufferManager] = {}
         self._world_annotations: dict[Hashable, tuple[WorldAnnotationRenderObject, ...]] = {}
@@ -136,12 +171,16 @@ class Viewport(QOpenGLWidget):
         annotations: "Iterable[WorldAnnotationRenderObject]" = (),
     ) -> None:
         """Replace one source's geometry and world annotations on the next frame."""
+        self._set_world_annotations(source, annotations)
+        self._set_geometry(source, drawings)
+
+    def _set_world_annotations(self, source: "Hashable", annotations: "Iterable[WorldAnnotationRenderObject]") -> None:
         world_annotations = tuple(annotations)
         previous = self._world_annotations.pop(source, ())
         self._retired_annotations.extend(annotation for annotation in previous if annotation._inited)
         if world_annotations:
             self._world_annotations[source] = world_annotations
-        self._set_geometry(source, drawings)
+        self.update()
 
     def _set_geometry(self, source: "Hashable", drawings: "Iterable[Drawing]") -> None:
         entries = tuple(drawings)
@@ -184,22 +223,62 @@ class Viewport(QOpenGLWidget):
         viewworld = self.camera.viewworld().astype(float64)
         return _project_world_point(point, projection @ viewworld, width, height)
 
-    def zoom_extents(self) -> None:
+    @property
+    def view(self) -> "ViewMode":
+        """Return the active camera view."""
+        return self._view
+
+    @view.setter
+    def view(self, view: "ViewMode") -> None:
+        if self._state is None:
+            self._set_view(view)
+        else:
+            self._state.set("renderer.view", view)
+
+    @property
+    def rendermode(self) -> "RenderMode":
+        """Return the display mode used to draw the scene."""
+        return self._rendermode if self._state is None else self._state.config.renderer.rendermode
+
+    @rendermode.setter
+    def rendermode(self, mode: "RenderMode") -> None:
+        if self._state is None:
+            self._rendermode = mode
+            self.update()
+        else:
+            self._state.set("renderer.rendermode", mode)
+
+    @property
+    def backgroundcolor(self) -> Color:
+        """Return the explicit background or the current automatic color."""
+        if self._state is not None and self._state.config.renderer.backgroundcolor is not None:
+            return self._state.config.renderer.backgroundcolor
+        return self._automatic_background() if self._automatic_background is not None else self._backgroundcolor
+
+    @backgroundcolor.setter
+    def backgroundcolor(self, color: Color) -> None:
+        if self._state is None:
+            self._backgroundcolor = color
+            self.update()
+        else:
+            self._state.config.renderer.backgroundcolor = color
+
+    def zoom_extents(self, drawings: "Iterable[Drawing] | None" = None) -> None:
         """Fit the visible geometry to the viewport in its current orientation."""
-        if self._fit_geometry():
+        if self._fit_geometry(drawings):
             self._camera_updated()
 
     def _set_view(self, view: "ViewMode") -> None:
         if self.view == view:
             return
-        self.view = view
+        self._view = view
         target = list(self.camera.target)
         self.camera.reset_position()
         self.camera.target = target
         self._fit_geometry()
         self._camera_updated()
 
-    def _fit_geometry(self) -> bool:
+    def _fit_geometry(self, drawings: "Iterable[Drawing] | None" = None) -> bool:
         width, height = self.width(), self.height()
         if not width or not height:
             return False
@@ -207,12 +286,13 @@ class Viewport(QOpenGLWidget):
         camera = self.camera
         axes = camera.viewworld()[:3, :3].astype(float64)
         lower, upper = np.full(3, np.inf), np.full(3, -np.inf)
-        for batch in self._drawings.values():
-            for drawing in batch:
-                for points in drawing._visible_positions():
-                    oriented = points @ axes.T
-                    lower = np.minimum(lower, oriented.min(axis=0))
-                    upper = np.maximum(upper, oriented.max(axis=0))
+        if drawings is None:
+            drawings = (drawing for batch in self._drawings.values() for drawing in batch)
+        for drawing in drawings:
+            for points in drawing._visible_positions():
+                oriented = points @ axes.T
+                lower = np.minimum(lower, oriented.min(axis=0))
+                upper = np.maximum(upper, oriented.max(axis=0))
         if not np.isfinite(lower).all() or not np.isfinite(upper).all():
             return False
 
@@ -411,14 +491,16 @@ class Viewport(QOpenGLWidget):
             GL.glEnable(GL.GL_PROGRAM_POINT_SIZE)
             GL.glBlendFunc(GL.GL_SRC_ALPHA, GL.GL_ONE_MINUS_SRC_ALPHA)
             GL.glPolygonOffset(1.0, 1.0)
-            GL.glClearColor(0.0, 0.0, 0.0, 1.0)
-            for name in ("model", "modellines"):
-                self._shaders.append(Shader(name))
+            # Keep point-only fragment inputs out of the triangle program.
+            self._shaders.append(Shader("model", round_points=False))
+            self._shaders.append(Shader("model"))
+            self._shaders.append(Shader("modellines"))
         except Exception:
             self._delete_resources()
             raise
 
     def _render_frame(self, width: int, height: int, *, is_instance: bool = False, measurement: bool = False) -> None:
+        GL.glClearColor(*(Color.black() if is_instance else self.backgroundcolor).rgba)
         GL.glClear(GL.GL_COLOR_BUFFER_BIT | GL.GL_DEPTH_BUFFER_BIT)  # pyright: ignore[reportOperatorIssue]
         GL.glBindVertexArray(self._vao)
         try:
@@ -466,14 +548,22 @@ class Viewport(QOpenGLWidget):
     def _draw_batches(self, width: int, height: int, *, is_instance: bool = False, measurement: bool = False) -> None:
         projection = self.camera.projection(width, height)
         view = self.camera.viewworld()
-        model, lines = self._shaders
+        model, points, lines = self._shaders
+        mode = self.rendermode
+        renderer_config = self._state.config.renderer if self._state is not None else None
+        opacity = renderer_config.ghostopacity if not is_instance and mode == "ghosted" and renderer_config is not None else 1.0
+        selection_color = renderer_config.selectioncolor if renderer_config is not None else Color.yellow()
+        selection_contrast = selection_color.contrast.rgb
         for shader in self._shaders:
             shader.bind()
             shader.uniform4x4("projection", projection)
             shader.uniform4x4("viewworld", view)
-            shader.uniform1f("opacity", 1.0)
+            shader.uniform1f("opacity", opacity)
             shader.uniform1i("is_instance", int(is_instance))
-            shader.uniform3f("selection_color", (1.0, 1.0, 0.0))
+            shader.uniform3f("selection_color", selection_color.rgb)
+            shader.uniform3f("selection_contrast", selection_contrast)
+            shader.uniform1i("use_selection_color_directly", 1)
+            shader.uniform1i("use_selection_contrast", mode != "wireframe")
             if shader is model:
                 shader.uniform1i("orthographic_light", self.view != "perspective")
             shader.release()
@@ -485,17 +575,40 @@ class Viewport(QOpenGLWidget):
         lines.uniform1i("round_pick_caps", is_instance and not measurement)
         lines.release()
 
+        if not is_instance and renderer_config is not None and renderer_config.show_grid:
+            self._draw_grid(model, renderer_config)
+
         batches = [self._buffers[source] for source in self._drawings]
         for buffers in batches:
-            with self._bind_batch(buffers, model, lines):
-                buffers._draw_opaque(model, lines, self._rendermode, is_instance=is_instance)
+            with self._bind_batch(buffers, model, points, lines):
+                buffers._draw_opaque(model, lines, mode, is_instance=is_instance, point_shader=points)
                 if measurement:
-                    buffers._draw_measurement_points(model, faces_visible=True)
+                    buffers._draw_measurement_points(points, faces_visible=mode != "wireframe")
 
-        if not is_instance:
+        if not is_instance and mode != "wireframe":
             for buffers in batches:
                 with self._bind_batch(buffers, model):
-                    buffers._draw_transparent_faces(model, self._rendermode == "lighted", False)
+                    buffers._draw_transparent_faces(model, mode == "lighted", mode == "ghosted", view)
+
+    def _draw_grid(self, shader: Shader, config: "RendererConfig") -> None:
+        settings = (config.gridmode, config.gridsize, config.show_gridz, config.gridcolor.rgba)
+        grid = self._grid
+        if grid is None or settings != self._grid_settings:
+            replacement = GridObject(gridmode=config.gridmode, framesize=config.gridsize, show_framez=config.show_gridz, linecolor=config.gridcolor)
+            replacement.init()
+            if grid is not None:
+                grid.clear()
+            self._grid = grid = replacement
+            self._grid_settings = settings
+
+        shader.bind()
+        try:
+            grid.draw(shader)
+        finally:
+            for attribute in tuple(shader.locations):
+                shader.disable_attribute(attribute)
+            shader.uniform1i("is_grid", 0)
+            shader.release()
 
     @contextmanager
     def _bind_batch(self, buffers: BufferManager, *shaders: Shader) -> "Iterator[None]":
@@ -575,6 +688,10 @@ class Viewport(QOpenGLWidget):
         for buffers in self._buffers.values():
             buffers.clear()
         self._buffers.clear()
+        if self._grid is not None:
+            self._grid.clear()
+            self._grid = None
+            self._grid_settings = None
         self._dirty.update(self._drawings)
         self._transform_updates.clear()
         self._position_updates.clear()
@@ -592,9 +709,10 @@ class Viewport(QOpenGLWidget):
 class SceneDisplay:
     """Attach a Core scene as one independently managed viewport drawing."""
 
-    def __init__(self, viewport: Viewport, *, vectorsize: float = Config.vectorsize) -> None:
+    def __init__(self, viewport: Viewport, *, vectorsize: float = Config.vectorsize, annotation_selected: "Callable[[SceneAnnotation], bool] | None" = None) -> None:
         self._viewport = viewport
         self._vectorsize = vectorsize
+        self._annotation_selected = annotation_selected
         self._convert_extension = singledispatch(unsupported_drawing)
         self._source = object()
         self._scene: Scene | None = None
@@ -615,7 +733,7 @@ class SceneDisplay:
     def attach(self, scene: "Scene | None") -> None:
         """Draw a Scene's geometry and annotations, or clear its drawing with None."""
         drawings = scene_drawings(scene, self._convert_extension, vectorsize=self._vectorsize) if scene is not None else {}
-        annotations = tuple(create_annotation_render_object(entry, scene) for entry in scene.annotations if entry.item_guid in scene.item_store) if scene is not None else ()
+        annotations = tuple(self._annotation_drawing(entry, scene) for entry in scene.annotations if entry.item_guid in scene.item_store) if scene is not None else ()
         topology_by_guid = self._brep_topology if scene is self._scene else {}
         pick_colors: dict[tuple[int, int, int], UUID] = {}
         for index, (guid, drawing) in enumerate(drawings.items(), start=1):
@@ -640,7 +758,27 @@ class SceneDisplay:
         scene = self._scene
         if scene is None or entry.scene is not scene:
             raise ValueError("The annotation must belong to the attached Scene.")
-        self._viewport._append_world_annotation(self._source, create_annotation_render_object(entry, scene))
+        self._viewport._append_world_annotation(self._source, self._annotation_drawing(entry, scene))
+
+    def refresh_annotations(self) -> None:
+        """Refresh the attached Scene's annotations without replacing geometry."""
+        scene = self._scene
+        if scene is not None:
+            annotations = (self._annotation_drawing(entry, scene) for entry in scene.annotations if entry.item_guid in scene.item_store)
+            self._viewport._set_world_annotations(self._source, annotations)
+
+    def _annotation_drawing(self, entry: "SceneAnnotation", scene: "Scene") -> "WorldAnnotationRenderObject":
+        drawing = create_annotation_render_object(entry, scene)
+        drawing._selection_contains = self._annotation_selected
+        return drawing
+
+    def zoom_selected(self, guids: "Collection[UUID]") -> None:
+        """Frame selected drawings and geometry under selected groups."""
+        scene = self._scene
+        if scene is not None:
+            self._viewport.zoom_extents(
+                drawing for guid, drawing in self._drawings.items() if guid in guids or any(parent.guid in guids for parent in scene.object(guid).ancestors)
+            )
 
     def refresh_object_settings(self, obj: "SceneObject", attribute: str, *, settings_only: bool) -> bool:
         """Refresh the affected drawing settings and initialize any newly needed channels."""
@@ -764,7 +902,7 @@ class SceneDisplay:
             radius=radius,
             project=lambda point: _project_world_point(point, matrix, width, height),
             is_visible=lambda point: _is_point_visible(point.x, point.y, point.depth, origin, depths, object_pixels),
-            include_linear_points=True,
+            include_viewport_points=True,
         )
 
     def snap_guides(self, guid: "UUID") -> "tuple[QPointF, ...]":

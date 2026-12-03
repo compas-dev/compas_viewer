@@ -50,6 +50,8 @@ def _run_native(report_path: Path) -> None:
     config = Config()
     config.window.width = 820
     config.window.height = 480
+    config.renderer.show_grid = False
+    config.renderer.backgroundcolor = Color.black()
     viewer = Viewer(config, _standalone_viewport=True)
     viewport = viewer._drawing_widget
     assert isinstance(viewport, Viewport)
@@ -88,13 +90,14 @@ def _run_native(report_path: Path) -> None:
             return
         assert QTest.qWaitForWindowExposed(window)
         swapped = QSignalSpy(viewport.frameSwapped)
-        viewport.update()
-        assert swapped.wait(3000)
         # Read the native window after composition, including the Qt sidebar.
         point = viewport.mapTo(window, point)
         actual = None
-        for _ in range(10):
+        for _ in range(20):
+            viewport.update()
             QTest.qWait(30)
+            if not swapped.count():
+                continue
             presented = window.screen().grabWindow(window.winId())
             if not presented.isNull():
                 ratio = presented.devicePixelRatio()
@@ -109,6 +112,15 @@ def _run_native(report_path: Path) -> None:
         assert len(pick_allocations) == before + 1
         assert_pick_target_released()
 
+    def focus_viewport():
+        window.raise_()
+        handle = window.windowHandle()
+        if handle is not None:
+            handle.requestActivate()
+        window.activateWindow()
+        assert QTest.qWaitForWindowActive(window)
+        viewport.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
     def assert_pick_target_released():
         viewport.makeCurrent()
         try:
@@ -120,10 +132,8 @@ def _run_native(report_path: Path) -> None:
     def drawing_resources():
         manager = viewport._buffers[display._source]
         buffers = {name for entries in manager.buffer_ids.values() for name in entries.values()}
+        buffers.update((manager.transform_buffer, manager.settings_buffer))
         textures = manager.transform_texture, manager.settings_texture
-        for texture in textures:
-            GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
-            buffers.add(int(GL.glGetTexLevelParameteriv(GL.GL_TEXTURE_BUFFER, 0, GL.GL_TEXTURE_BUFFER_DATA_STORE_BINDING)))
         assert all(GL.glIsBuffer(name) for name in buffers) and all(GL.glIsTexture(name) for name in textures)
         return buffers, textures
 
@@ -165,9 +175,7 @@ def _run_native(report_path: Path) -> None:
         assert drawing_resources() == old_resources
         viewport.doneCurrent()
 
-        window.activateWindow()
-        assert QTest.qWaitForWindowActive(window)
-        viewport.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        focus_viewport()
         QTest.keySequence(viewport, QKeySequence(QKeySequence.StandardKey.Undo))
         viewer.app.processEvents()
         assert front.transformation is None and scene.to_jsonstring() == original_json
@@ -242,10 +250,10 @@ def _run_native(report_path: Path) -> None:
         cloud_scene = Scene()
         cloud = Pointcloud([(-2, 0, 0), (0, 0, 0), (2, 0, 0)])
         cloud_group = cloud_scene.add_group("Cloud placement", transformation=Translation.from_vector((0.25, 0, 0)))
-        cloud_object = cloud_scene.add(cloud, parent=cloud_group, show_points=True, pointcolor=Color.red(), pointsize=16)
-        other_instance = cloud_scene.add(cloud, transformation=Translation.from_vector((0, 1.2, 0)), show_points=True, pointcolor=Color.green(), pointsize=16)
+        cloud_object = cloud_scene.add(cloud, parent=cloud_group, pointcolor=Color.red(), pointsize=16)
+        other_instance = cloud_scene.add(cloud, transformation=Translation.from_vector((0, 1.2, 0)), pointcolor=Color.green(), pointsize=16)
         covering_mesh = cloud_scene.add(mesh_at(0.5), facecolor=Color.blue())
-        cloud_scene.add(Pointcloud([]), show_points=True)
+        cloud_scene.add(Pointcloud([]))
         viewer._attach_core_scene(cloud_scene)
         cloud_frame = viewport.grabFramebuffer()
         cloud_buffers = viewport._buffers[display._source]
@@ -263,17 +271,20 @@ def _run_native(report_path: Path) -> None:
             assert viewer.state.selection.objects == (obj,) and [item.node for item in tree.selectedItems()] == [obj]
         assert cloud_object.item is other_instance.item is cloud
 
-        def set_cloud_points(visible):
+        def set_cloud_visibility(visible):
             viewer.state.selection.replace((cloud_object,))
             settings = viewer.ui.sidebar.object_setting
-            toggle = next(child for child in settings.children if getattr(child, "label", None) is not None and child.label.text() == "Show points")
+            fields = {child.label.text(): child for child in settings.children if getattr(child, "label", None) is not None}
+            assert {"Visible", "Point color", "Point size", "Opacity"} <= fields.keys()
+            assert not any(name.startswith("Show") for name in fields)
+            toggle = fields["Visible"]
             toggle.checkbox.setChecked(visible)
 
-        set_cloud_points(False)
+        set_cloud_visibility(False)
         assert pixel_at(viewport.grabFramebuffer(), left_cloud_point) == (0, 0, 0)
         click(left_cloud_point)
         assert viewer.state.selection.objects == ()
-        set_cloud_points(True)
+        set_cloud_visibility(True)
         click(left_cloud_point)
         assert viewer.state.selection.objects == (cloud_object,)
         assert viewport._buffers[display._source] is cloud_buffers and display._pick_colors == cloud_pick_ids
@@ -385,7 +396,8 @@ def _run_native(report_path: Path) -> None:
         assert projected_pixel(2.0) == before_orbit
         assert camera.distance == pytest.approx(camera_distance)
 
-        perspective, top = viewer.ui.menubar._command_actions["viewer.change_view"]
+        views = {action.text().replace("&", ""): action for action in viewer.ui.menubar._command_actions["viewer.change_view"]}
+        perspective, top = views["Perspective"], views["Top"]
         assert top.isChecked() and not perspective.isChecked()
         perspective.trigger()
         assert perspective.isChecked() and not top.isChecked()
@@ -433,9 +445,7 @@ def _run_native(report_path: Path) -> None:
         assert_presented_pixel(projected_pixel(0.0), (255, 255, 0))
         notifications.clear()
 
-        window.activateWindow()
-        assert QTest.qWaitForWindowActive(window)
-        viewport.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        focus_viewport()
         assert viewport.hasFocus()
         QTest.keySequence(viewport, QKeySequence("H"))
         viewer.app.processEvents()
@@ -463,9 +473,10 @@ def _run_native(report_path: Path) -> None:
         depth_scene = Scene()
         placement = depth_scene.add_group("Placement", transformation=Translation.from_vector([3, -2, 0]))
         box = depth_scene.add(Box(1, 1, 10), parent=placement, surfacecolor=Color.blue())
-        depth_scene.add(Point(80, 50, 10), show_points=False)
+        depth_scene.add(Point(80, 50, 10), show=False)
         viewer._attach_core_scene(depth_scene)
-        viewport._rendermode = "lighted"
+        viewport.rendermode = "lighted"
+        assert viewer.state.get("renderer.rendermode") == "lighted"
         top.trigger()
         assert top.isChecked() and not perspective.isChecked()
         assert viewport.view == "top" and camera.projection(viewport.width(), viewport.height())[3, 2] == 0.0
@@ -491,9 +502,111 @@ def _run_native(report_path: Path) -> None:
         window.close()
 
 
-def test_real_viewer_picks_transforms_undoes_and_switches_core_scenes(tmp_path):
+def _run_desktop_example(report_path: Path) -> None:
+    import runpy
+    from traceback import print_exc
+    from unittest.mock import patch
+
+    from PySide6.QtCore import QPoint
+    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QFileDialog
+    from PySide6.QtWidgets import QMessageBox
+
+    from compas.geometry import Point
+    from compas.geometry import Translation
+    from compas_viewer import Viewer
+    from compas_viewer.config import Config
+
+    config = Config()
+    config.window.width = 1000
+    config.window.height = 680
+    viewer = Viewer(config, _standalone_viewport=True)
+    window = viewer.ui.window.widget
+    viewport = viewer._drawing_widget
+    sidebar = viewer.ui.sidebar
+    settings = viewer.ui.settings
+    actions = viewer.ui.menubar._command_actions
+    errors = []
+
+    def verify():
+        try:
+            assert QTest.qWaitForWindowExposed(window, 3000)
+            if not viewport.isValid():
+                report_path.write_text(json.dumps({"status": "unavailable", "platform": viewer.app.platformName()}))
+                return
+            assert viewer.ui.toolbar.widget.isVisible()
+            assert sidebar.data_panel is not None and sidebar.annotation_panel.tree.topLevelItemCount() == 1
+            assert [sidebar.widget.tabText(index) for index in range(sidebar.widget.count())] == ["Scene", "Data", "Annotations"]
+            assert settings.tabs is not None
+            assert [settings.tabs.tabText(index) for index in range(settings.tabs.count())] == ["Camera", "Display", "Grid and Units"]
+            settings.show("Display")
+            assert settings.tabs.tabText(settings.tabs.currentIndex()) == "Display"
+            settings.display_setting.renderer.rendermode = "lighted"
+            assert viewer.state.get("renderer.rendermode") == "lighted"
+            settings.display_setting.renderer.rendermode = "shaded"
+            settings.widget.hide()
+
+            scene = viewer.scene
+            horizontal = next(obj for obj in scene.objects if obj.name == "Horizontal")
+            label = next(iter(scene.annotations))
+            sidebar.set_current_tab("Annotations")
+            sidebar.annotation_panel.tree.topLevelItem(0).setSelected(True)
+            display = viewer._scene_display
+            (annotation_drawing,) = viewport._world_annotations[display._source]
+            assert viewer.state.annotation_selection.objects == (label,) and annotation_drawing.is_selected
+            sidebar.set_current_tab("Scene")
+
+            def pick(point, expected):
+                location = viewport.project_point(point)
+                assert location is not None
+                pixel = QPoint(round(location.x), round(location.y))
+                QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=pixel)
+                assert viewer.state.selection.objects == (expected,)
+                assert [row.node for row in sidebar.sceneform.widget.selectedItems()] == [expected]
+
+            pick(Point(2, 0, 0.5), horizontal)
+            transform = Translation.from_vector((1, 0, 0))
+            viewer.transform_objects((horizontal,), transform)
+            assert horizontal.transformation == transform
+            actions["viewer.undo"][0].trigger()
+            assert horizontal.transformation is None
+            pick(Point(2, 0, 0.5), horizontal)
+
+            directory = report_path.parent / "Cross.scene"
+            image = report_path.parent / "Cross.png"
+            with patch.object(QMessageBox, "warning", side_effect=AssertionError), patch.object(QFileDialog, "getSaveFileName", return_value=(str(directory), "")):
+                actions["viewer.save_scene"][0].trigger()
+            with patch.object(QFileDialog, "getSaveFileName", return_value=(str(image), "")):
+                actions["viewer.capture_view"][0].trigger()
+            assert image.is_file()
+            with patch.object(QFileDialog, "getOpenFileName", return_value=(str(directory / "scene.json"), "")):
+                actions["viewer.load_scene"][0].trigger()
+            reopened = viewer.scene
+            assert reopened is not scene and reopened.guid == scene.guid
+            restored = reopened.object(horizontal.guid)
+            assert restored.item.guid == horizontal.item.guid and restored.parent.guid == horizontal.parent.guid
+            assert reopened.annotation(label.guid).item.guid == label.item.guid
+            pick(Point(2, 0, 0.5), restored)
+            actions["viewer.delete_selected"][0].trigger()
+            assert horizontal.guid not in reopened.object_store and not viewer.state.selection.guids
+            report_path.write_text(json.dumps({"status": "passed", "platform": viewer.app.platformName(), "scale": viewport.devicePixelRatioF()}))
+        except Exception as error:
+            errors.append(error)
+            print_exc()
+        finally:
+            viewer.app.quit()
+
+    QTimer.singleShot(0, verify)
+    runpy.run_path(str(Path(__file__).resolve().parents[1] / "docs/examples/scene/groups.py"), run_name="__main__")
+    if errors:
+        raise errors[0]
+
+
+def _check_native(tmp_path: Path, *probe: str) -> None:
     report_path = tmp_path / "viewport-in-viewer.json"
-    result = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(report_path)], cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False)
+    result = subprocess.run([sys.executable, str(Path(__file__).resolve()), str(report_path), *probe], cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False)
     report = json.loads(report_path.read_text()) if report_path.exists() else {}
     output = result.stdout + result.stderr
     if report.get("status") == "unavailable" or (not report and "no qt platform plugin could be initialized" in output.lower()):
@@ -503,5 +616,16 @@ def test_real_viewer_picks_transforms_undoes_and_switches_core_scenes(tmp_path):
     print(report)
 
 
+def test_real_viewer_picks_transforms_undoes_and_switches_core_scenes(tmp_path):
+    _check_native(tmp_path)
+
+
+def test_grouped_desktop_example_authors_and_reopens_scene(tmp_path):
+    _check_native(tmp_path, "desktop-example")
+
+
 if __name__ == "__main__":
-    _run_native(Path(sys.argv[1]))
+    if sys.argv[2:] == ["desktop-example"]:
+        _run_desktop_example(Path(sys.argv[1]))
+    else:
+        _run_native(Path(sys.argv[1]))

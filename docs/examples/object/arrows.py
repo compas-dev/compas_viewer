@@ -5,7 +5,7 @@ from compas.geometry import Point
 from compas.geometry import Vector
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 rng = Random(42)
 
 for x in range(5):

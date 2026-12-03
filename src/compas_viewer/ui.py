@@ -27,7 +27,7 @@ class UI(Base):
     def __init__(self, drawing_widget: "Viewport | None" = None) -> None:
         """Construct the main interface and the initially hidden settings window."""
         self.window = MainWindow()
-        self.menubar = MenuBar(self.window) if drawing_widget is None else MenuBar(self.window, _contextual_delete=False)
+        self.menubar = MenuBar(self.window)
         self.toolbar = ToolBar(self.window)
         self.statusbar = StatusBar(self.window)
         self.sidedock = SideDock(self.window)
@@ -54,6 +54,8 @@ class UI(Base):
 
     def init(self) -> None:
         """Size and show the main window, then refresh the sidebar."""
+        if self._settings._released:
+            self._settings = ViewerSettings(self.window, self.viewport)
         self.window.resize(self.viewer.config.window.width, self.viewer.config.window.height)
         if self.viewer.config.window.fullscreen:
             self.window.widget.showFullScreen()

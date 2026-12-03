@@ -93,7 +93,7 @@ class ColorPicker(BoundComponent[Color | ColorDict]):
 
     def open_color_dialog(self) -> None:
         """Open a color dialog and apply a valid selection."""
-        color = QColorDialog.getColor()
+        color = QColorDialog.getColor(self.current_color, self.color_button.window(), self.label.text())
 
         if color.isValid():
             self.change_color(color)

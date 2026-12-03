@@ -1,6 +1,7 @@
 # Dynamic Scene Changes
 
-Objects can be added to and removed from a running scene by an animation callback.
+Add or remove objects from the Viewer’s working scene in an animation callback.
+The opt-in viewport updates the drawing and Scene tree after each batch.
 
 ```python
 --8<-- "docs/examples/scene/dynamic_scene.py"

@@ -19,6 +19,9 @@ flat in vec3 g_marker_end;
 uniform float opacity;
 uniform bool is_lighted;
 uniform vec3 selection_color;
+uniform vec3 selection_contrast;
+uniform bool use_selection_color_directly;
+uniform bool use_selection_contrast;
 uniform int element_type;
 uniform bool is_instance;
 uniform bool is_grid;
@@ -59,9 +62,10 @@ void main() {
 
     // Handle selection highlighting
     if (g_is_selected > 0.5) {
-        color = selection_color * (element_type == 0 ? 0.9 : 
-                                 element_type == 1 ? 0.8 : 
-                                 1.0);
+        float scale = element_type == 0 ? 0.9 : element_type == 1 ? 0.8 : 1.0;
+        bool contrast = use_selection_contrast && g_show_faces > 0.5 && element_type != 2;
+        vec3 highlight = contrast ? selection_contrast : selection_color;
+        color = use_selection_color_directly ? highlight : selection_color * scale;
         alpha = max(alpha, 0.5);
     }
 

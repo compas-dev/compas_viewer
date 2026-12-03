@@ -94,7 +94,7 @@ def test_replacement_queries_line_endpoints_and_polyline_vertices_only():
     polyline = SceneObject(Polyline([(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 0, 0)]))
 
     def query(obj, xy):
-        return _query_snaps((obj,), xy, radius=1, project=orthographic, is_visible=None, include_linear_points=True)
+        return _query_snaps((obj,), xy, radius=1, project=orthographic, is_visible=None, include_viewport_points=True)
 
     midpoint = query(line, (6, 2))
     assert midpoint.winner is None

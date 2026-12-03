@@ -14,14 +14,15 @@ class CameraSetting(Container):
     Parameters
     ----------
     viewport
-        Viewport whose renderer camera is edited.
+        Viewport whose camera is edited.
 
     """
 
     def __init__(self, viewport: "ViewPort") -> None:
         super().__init__(container_type="scrollable", compact=True)
         self.viewport = viewport
-        self.renderer = viewport.renderer
+        drawing_widget = getattr(viewport, "drawing_widget", None)
+        self.renderer = viewport.renderer if drawing_widget is None else drawing_widget
         self.populate()
 
     def populate(self) -> None:

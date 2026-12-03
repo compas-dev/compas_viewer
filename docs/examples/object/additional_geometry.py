@@ -4,7 +4,7 @@ from compas.geometry import Polyhedron
 from compas.geometry import Translation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 
 polygon = Polygon([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]])
 viewer.scene.add(polygon, name="Polygon")

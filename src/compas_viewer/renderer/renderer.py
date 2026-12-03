@@ -37,16 +37,20 @@ from compas_viewer.scene.annotationobject import DistanceDimensionRenderObject
 from compas_viewer.scene.annotationobject import WorldAnnotationRenderObject
 from compas_viewer.scene.buffermanager import BufferManager
 from compas_viewer.scene.gridobject import GridObject
+from compas_viewer.snapping import _SNAP_DEPTH_EPSILON
+from compas_viewer.snapping import _SNAP_POINT_FOOTPRINT_RADIUS
 from compas_viewer.snapping import ProjectedPoint
 from compas_viewer.snapping import SnapQuery
 from compas_viewer.snapping import SnapResult
 from compas_viewer.snapping import query_snaps
 
 from .camera import Camera
+from .camera import _project_world_point
 from .shaders import Shader
 
 if TYPE_CHECKING:
     from compas.scene import SceneObject
+    from compas_viewer.scene import ViewerScene
     from compas_viewer.scene.gridobject import GridObject
     from compas_viewer.scene.meshobject import MeshObject
 
@@ -97,10 +101,10 @@ class Renderer(QOpenGLWidget, Base):
     PIXEL_SELECTION_INCREMENTAL = 2
 
     # Two units of the 24-bit instance-buffer depth resolution.
-    SNAP_DEPTH_EPSILON = 2.0 / ((1 << 24) - 1)
+    SNAP_DEPTH_EPSILON = _SNAP_DEPTH_EPSILON
 
     # Half-width of the rendered point footprint used for snap visibility.
-    SNAP_POINT_FOOTPRINT_RADIUS = 6
+    SNAP_POINT_FOOTPRINT_RADIUS = _SNAP_POINT_FOOTPRINT_RADIUS
 
     # Outside the generated instance-color range, including its rare 255 red.
     INSTANCE_BACKGROUND = (1.0, 1.0, 1.0, 1.0)
@@ -578,20 +582,13 @@ class Renderer(QOpenGLWidget, Base):
             Frame.worldXY(),
             gridmode=self.viewer.config.renderer.gridmode,
             framesize=self.viewer.config.renderer.gridsize,
+            linecolor=self.viewer.config.renderer.gridcolor,
             show_framez=self.viewer.config.renderer.show_gridz,
             show=self.viewer.config.renderer.show_grid,
         )
         self.grid.init()
 
-        self.viewer.scene.prepare()
-        for obj in self.viewer.scene.render_objects.values():
-            obj.init()
-        for annotation in self.viewer.scene.annotation_render_objects.values():
-            annotation.init()
-
-        for obj in self.viewer.scene.render_objects.values():
-            self.buffer_manager.add_object(obj)
-
+        self._populate_buffers(initialize=True)
         self.buffer_manager.create_buffers()
 
         # Unbind VAO when setup is complete.
@@ -631,23 +628,26 @@ class Renderer(QOpenGLWidget, Base):
             try:
                 self.buffer_manager.clear()
 
-                # Ensure all objects are initialized before adding to buffer
-                self.viewer.scene.prepare()
-                for obj in self.viewer.scene.render_objects.values():
-                    if not obj._inited:
-                        obj.init()
-                for annotation in self.viewer.scene.annotation_render_objects.values():
-                    if not annotation._inited:
-                        annotation.init()
-
-                for obj in self.viewer.scene.render_objects.values():
-                    self.buffer_manager.add_object(obj)
+                self._populate_buffers(initialize=False)
                 self.buffer_manager.create_buffers()
             finally:
                 GL.glBindVertexArray(0)
         finally:
             if owns_context:
                 self.doneCurrent()
+
+    def _populate_buffers(self, *, initialize: bool) -> None:
+        scene = cast("ViewerScene", self.viewer.scene)
+        scene.prepare()
+        for obj in scene.render_objects.values():
+            if initialize or not obj._inited:
+                obj.init()
+        for annotation in scene.annotation_render_objects.values():
+            if initialize or not annotation._inited:
+                annotation.init()
+
+        for obj in scene.render_objects.values():
+            self.buffer_manager.add_object(obj)
 
     def rebuild_grid(self) -> None:
         """Rebuild the grid from the current renderer configuration."""
@@ -795,6 +795,7 @@ class Renderer(QOpenGLWidget, Base):
             self.shader_lines,
             self.rendermode,
             is_instance=is_instance,
+            viewworld=viewworld,
         )
         if is_instance and self._measurement_acquisition:
             self.buffer_manager._draw_measurement_points(self.shader_model, faces_visible=self.rendermode != "wireframe")
@@ -832,13 +833,13 @@ class Renderer(QOpenGLWidget, Base):
         depth_write_mask = bool(GL.glGetBooleanv(GL.GL_DEPTH_WRITEMASK))
         try:
             GL.glDepthFunc(GL.GL_LEQUAL)
-            for render_object in self.viewer.scene.annotation_render_objects.values():
+            for render_object in cast("ViewerScene", self.viewer.scene).annotation_render_objects.values():
                 if isinstance(render_object, WorldAnnotationRenderObject) and not isinstance(render_object, DistanceDimensionRenderObject):
                     render_object.draw_world_annotation(self, viewworld)
 
             GL.glDisable(GL.GL_DEPTH_TEST)
             GL.glDepthMask(GL.GL_FALSE)
-            for render_object in self.viewer.scene.annotation_render_objects.values():
+            for render_object in cast("ViewerScene", self.viewer.scene).annotation_render_objects.values():
                 if isinstance(render_object, DistanceDimensionRenderObject):
                     render_object.draw_world_annotation(self, viewworld)
         finally:
@@ -872,27 +873,7 @@ class Renderer(QOpenGLWidget, Base):
             return None
         return self._project_point(point, self._view_projection(), width, height)
 
-    @staticmethod
-    def _project_point(
-        point: Point,
-        view_projection: NDArray[np.float64],
-        width: int,
-        height: int,
-    ) -> ProjectedPoint | None:
-        """Project a point with a prepared view-projection matrix."""
-        clip = view_projection @ np.array([point.x, point.y, point.z, 1.0], dtype=np.float64)
-        clip_w = float(clip[3])
-        if clip_w <= 0.0:
-            return None
-
-        ndc = clip[:3] / clip_w
-        if ndc[2] < -1.0 or ndc[2] > 1.0:
-            return None
-        return ProjectedPoint(
-            x=float((ndc[0] + 1.0) * 0.5 * width),
-            y=float((1.0 - ndc[1]) * 0.5 * height),
-            depth=float((ndc[2] + 1.0) * 0.5),
-        )
+    _project_point = staticmethod(_project_world_point)
 
     def query_snap_at(self, screen_point: tuple[float, float], radius: float) -> SnapResult | None:
         """Return the best visible semantic snap near a screen point.
@@ -952,7 +933,7 @@ class Renderer(QOpenGLWidget, Base):
         if sceneobject is None:
             return SnapQuery()
 
-        object_color = next(color for color, obj in self.viewer.scene.instance_colors.items() if obj is sceneobject)
+        object_color = next(color for color, obj in cast("ViewerScene", self.viewer.scene).instance_colors.items() if obj is sceneobject)
         object_pixels = np.all(colors == np.asarray(object_color, dtype=np.uint8), axis=2)
 
         width = self.width()
@@ -984,7 +965,7 @@ class Renderer(QOpenGLWidget, Base):
 
         """
         x, y, _gl_y, _width, _height = region
-        scene = self.viewer.scene
+        scene = cast("ViewerScene", self.viewer.scene)
         candidates = []
         for row, column in np.ndindex(colors.shape[:2]):
             color = colors[row, column]

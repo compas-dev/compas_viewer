@@ -5,7 +5,7 @@ from compas.colors import Color
 from compas.datastructures import Mesh
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 rng = Random(42)
 
 mesh = Mesh.from_off(compas.get("tubemesh.off"))

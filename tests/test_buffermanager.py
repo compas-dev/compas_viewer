@@ -32,15 +32,24 @@ class BufferedObject:
         self.linewidth = 1.0
 
 
-def test_texture_buffer_cleanup_deletes_storage_and_restores_binding(monkeypatch):
+def test_texture_buffer_updates_and_deletes_its_owned_storage(monkeypatch):
     opengl = Mock()
-    opengl.glGetIntegerv.return_value = 12
-    opengl.glGetTexLevelParameteriv.return_value = 21
+    opengl.glGenTextures.return_value = 11
+    opengl.glGenBuffers.return_value = 21
+    opengl.glGetTexLevelParameteriv.return_value = 22
     monkeypatch.setattr(gl, "GL", opengl)
+    data = np.zeros(8, dtype=np.float32)
+    updated = np.ones(4, dtype=np.float32)
 
-    gl.delete_texture_buffer(11)
+    texture, buffer = gl.make_texture_buffer(data)
+    gl.update_texture_buffer(updated, buffer, offset=16)
+    gl.delete_texture_buffer(texture, buffer)
 
-    assert opengl.glBindTexture.call_args_list == [call(opengl.GL_TEXTURE_BUFFER, 11), call(opengl.GL_TEXTURE_BUFFER, 12)]
+    assert opengl.glBindTexture.call_args_list == [call(opengl.GL_TEXTURE_BUFFER, 11)]
+    assert opengl.glBindBuffer.call_args_list == [call(opengl.GL_TEXTURE_BUFFER, 21), call(opengl.GL_TEXTURE_BUFFER, 21), call(opengl.GL_TEXTURE_BUFFER, 0)]
+    assert opengl.glBufferSubData.call_args.args[:3] == (opengl.GL_TEXTURE_BUFFER, 16, 16)
+    assert opengl.glBufferSubData.call_args.args[3] is updated
+    opengl.glGetTexLevelParameteriv.assert_not_called()
     opengl.glDeleteTextures.assert_called_once_with(1, [11])
     opengl.glDeleteBuffers.assert_called_once_with(1, [21])
 
@@ -63,7 +72,7 @@ def test_buffer_replacement_releases_partial_allocations_and_keeps_cpu_data(monk
     manager = BufferManager()
     drawing = BufferedObject([[0, 0, 0]], [0])
     manager.add_object(drawing)
-    make_texture = Mock(side_effect=[11, 12, 13, RuntimeError("allocation failed")])
+    make_texture = Mock(side_effect=[(11, 31), (12, 32), (13, 33), RuntimeError("allocation failed")])
     delete_texture = Mock()
     delete_buffer = Mock()
     monkeypatch.setattr(buffermanager, "make_texture_buffer", make_texture)
@@ -76,7 +85,7 @@ def test_buffer_replacement_releases_partial_allocations_and_keeps_cpu_data(monk
     with pytest.raises(RuntimeError, match="allocation failed"):
         manager.create_buffers()
 
-    assert delete_texture.call_args_list == [call(11), call(12), call(13)]
+    assert delete_texture.call_args_list == [call(11, 31), call(12, 32), call(13, 33)]
     delete_buffer.assert_called_once_with(4, [21, 22, 23, 24])
     assert drawing in manager.objects
     np.testing.assert_array_equal(manager.elements["_points_data"], [0])
@@ -123,7 +132,7 @@ def test_smooth_face_normals_align_with_flat_geometry_and_are_released(monkeypat
     setattr(smooth, face_type.removesuffix("_data") + "_normals", normals)
     make_vertex = Mock(side_effect=[21, 22, 23, 24])
     delete_buffers = Mock()
-    monkeypatch.setattr(buffermanager, "make_texture_buffer", Mock(side_effect=[11, 12]))
+    monkeypatch.setattr(buffermanager, "make_texture_buffer", Mock(side_effect=[(11, 31), (12, 32)]))
     monkeypatch.setattr(buffermanager, "make_vertex_buffer", make_vertex)
     monkeypatch.setattr(buffermanager, "make_index_buffer", Mock(side_effect=[25, 26]))
     monkeypatch.setattr(buffermanager, "delete_texture_buffer", Mock())

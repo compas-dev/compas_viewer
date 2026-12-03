@@ -99,7 +99,7 @@ def _run_native(report_path: Path) -> None:
 
         assert load_from_file(viewer, scene_path, items=restored_items)
         loaded = viewer._document
-        assert type(loaded) is Scene and loaded.guid == legacy.guid and viewer._scene is None
+        assert isinstance(loaded, Scene) and loaded.guid == legacy.guid and viewer._scene is None
         assert json.loads(loaded.to_jsonstring(minimal=True))["data"] == json.loads(legacy.to_jsonstring(minimal=True))["data"]
         for restored, item in zip(restored_items, authored_items, strict=True):
             assert restored.guid == item.guid and loaded.item_store[restored.guid] is restored

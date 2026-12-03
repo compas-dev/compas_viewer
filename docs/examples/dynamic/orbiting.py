@@ -10,10 +10,10 @@ config = Config()
 config.renderer.show_grid = False
 config.renderer.rendermode = "lighted"
 
-viewer = Viewer(config=config)
-viewer.renderer.camera.rotation.x = 10
-viewer.renderer.camera.rotation.y = 10
-viewer.renderer.camera.distance = 5
+viewer = Viewer(config=config, _standalone_viewport=True)
+viewer.camera.rotation.x = 10
+viewer.camera.rotation.y = 10
+viewer.camera.distance = 5
 
 viewer.scene.add(
     sphere,
@@ -26,7 +26,7 @@ viewer.scene.add(
 
 @viewer.on(interval=100)
 def orbit(_frame: int) -> None:
-    viewer.renderer.camera.rotation.z += 0.02
+    viewer.camera.rotation.z += 0.02
 
 
 viewer.show()

@@ -105,6 +105,7 @@ class BoundComponent(Component, Generic[T]):
             if previous is not None:
                 self.sync_from_bound_object(previous)
             raise
+        self._last_watched_value = value
         if self.action is not None:
             self.action(self, value)
 

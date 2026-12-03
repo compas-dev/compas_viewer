@@ -53,6 +53,10 @@ def register_scene_operations() -> None:
 @plugin(category="factories")
 def register_scene_attribute_contributions() -> None:
     """Register lightweight Viewer editable-attribute contributions."""
+    from compas.scene import MeshObject
+    from compas_viewer.forms import register_scene_attribute_contribution
+
+    register_scene_attribute_contribution("Viewer", MeshObject, "compas_viewer.mesh_colors", {"use_vertexcolors": None})
 
 
 def ensure_scene_objects_registered() -> None:

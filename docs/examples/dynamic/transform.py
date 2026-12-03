@@ -2,7 +2,7 @@ from compas.geometry import Box
 from compas.geometry import Translation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 
 left = viewer.scene.add(
     Box(1.0),

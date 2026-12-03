@@ -34,7 +34,7 @@ graph.add_edge("A", "B", force=18.0)
 
 sidebar_items = default_sidebar_items()
 sidebar_items.insert(2, {"type": "DatastructureAttributes"})
-viewer = Viewer(sidebar_items=sidebar_items)
+viewer = Viewer(sidebar_items=sidebar_items, _standalone_viewport=True)
 viewer.scene.add(
     Sphere(1.0),
     name="Editable sphere",

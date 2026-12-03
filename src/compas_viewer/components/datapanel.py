@@ -1,9 +1,12 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from PySide6.QtCore import QEvent
 from PySide6.QtCore import QModelIndex
+from PySide6.QtCore import QObject
 from PySide6.QtCore import QPersistentModelIndex
 from PySide6.QtCore import Qt
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QAbstractItemView
 from PySide6.QtWidgets import QDialog
 from PySide6.QtWidgets import QDialogButtonBox
@@ -14,6 +17,7 @@ from PySide6.QtWidgets import QTableView
 from PySide6.QtWidgets import QTableWidget
 from PySide6.QtWidgets import QTableWidgetItem
 from PySide6.QtWidgets import QTabWidget
+from PySide6.QtWidgets import QTreeWidget
 from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
 
@@ -156,6 +160,40 @@ class DataDetailsDialog(QDialog):
         layout.addWidget(buttons)
 
 
+class _DataTable(QTableWidget):
+    _scene_tree: QTreeWidget | None = None
+
+    def _match_scene_rows(self, tree: QTreeWidget | None) -> None:
+        if tree is self._scene_tree:
+            return
+        if self._scene_tree is not None:
+            self._scene_tree.removeEventFilter(self)
+            self._scene_tree.destroyed.disconnect(self._clear_scene_tree)
+        self._scene_tree = tree
+        if tree is not None:
+            tree.installEventFilter(self)
+            tree.destroyed.connect(self._clear_scene_tree)
+        self._sync_row_height()
+
+    def _clear_scene_tree(self) -> None:
+        self._scene_tree = None
+
+    def _sync_row_height(self) -> None:
+        height = self._scene_tree.sizeHintForRow(0) if self._scene_tree is not None else 0
+        if height <= 0:
+            height = self.sizeHintForRow(0)
+        if height > 0:
+            header = self.verticalHeader()
+            header.setMinimumSectionSize(height)
+            header.setDefaultSectionSize(height)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        if (watched is self or watched is self._scene_tree) and event.type() in {QEvent.Type.FontChange, QEvent.Type.StyleChange}:
+            # Measure after Qt has applied the font or style to both tabs.
+            QTimer.singleShot(0, self, self._sync_row_height)
+        return super().eventFilter(watched, event)
+
+
 class DataPanel(Component):
     """Display the active scene's referenced data as a flat read-only list."""
 
@@ -163,7 +201,8 @@ class DataPanel(Component):
         super().__init__()
         layout = QVBoxLayout(self.widget)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.table = QTableWidget(0, 4)
+        self.table = _DataTable(0, 4)
+        self.table.installEventFilter(self.table)
         self.table.setHorizontalHeaderLabels(["Name", "Type", "Status", "References"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -198,6 +237,7 @@ class DataPanel(Component):
                 self.table.setItem(row, column, item)
             if record.guid == selected:
                 self.table.selectRow(row)
+        self.table._sync_row_height()
         self._update_details_enabled()
 
     def show_details(self) -> None:

@@ -4,7 +4,7 @@ from compas.geometry import Box
 from compas.geometry import Translation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 rng = Random(42)
 
 mesh = Box(2, 2, 2).to_polygonal_surface().to_mesh()

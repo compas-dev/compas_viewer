@@ -4,7 +4,7 @@ from compas.geometry import Frame
 from compas.geometry import Translation
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 
 box = Box(1, 1, 1, Frame((0, 0, 0), [1, 0, 0], [0, 1, 0]))
 obj1 = viewer.scene.add(box, surfacecolor=Color(1.0, 0.0, 0.0), opacity=0.7)

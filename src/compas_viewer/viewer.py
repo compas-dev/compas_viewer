@@ -16,9 +16,11 @@ from PySide6.QtCore import QBuffer
 from PySide6.QtCore import QByteArray
 from PySide6.QtCore import QIODevice
 from PySide6.QtCore import Qt
+from PySide6.QtCore import QThread
 from PySide6.QtCore import QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QOpenGLContext
 from PySide6.QtGui import QPalette
 from PySide6.QtGui import QShortcut
 from PySide6.QtGui import QSurfaceFormat
@@ -41,6 +43,7 @@ from compas_viewer._history import mesh_vertex_state
 from compas_viewer._scalar_measurement import ScalarMeasurementError
 from compas_viewer._scalar_measurement import ScalarMeasurementKind
 from compas_viewer._scalar_measurement import measure_sceneobject_scalar
+from compas_viewer._scene_document import SceneDocument
 from compas_viewer._theme import application_palette
 from compas_viewer._theme import application_stylesheet
 from compas_viewer.animation import ANIMATION_PRESETS
@@ -66,6 +69,7 @@ from compas_viewer.renderer._viewport import SceneDisplay
 from compas_viewer.renderer._viewport import Viewport
 from compas_viewer.renderer._viewport import _viewport_surface_format
 from compas_viewer.scene import ViewerScene
+from compas_viewer.scene._viewport_scene import _ViewportScene
 from compas_viewer.singleton import Singleton
 from compas_viewer.snapping import SnapQuery
 from compas_viewer.state import ViewerState
@@ -82,9 +86,10 @@ if TYPE_CHECKING:
     from PySide6.QtCore import QPoint
     from PySide6.QtGui import QMouseEvent
     from PySide6.QtGui import QPainter
-    from PySide6.QtWidgets import QWidget
 
     from compas.typing import PointLike
+    from compas_viewer._scene_document import _ItemReader
+    from compas_viewer.renderer.camera import Camera
     from compas_viewer.renderer.renderer import ViewMode
 
 
@@ -102,6 +107,7 @@ _CONTENT_PALETTE = {
         "point": "#F2F6F8",
     },
 }
+_DEFAULT_STANDALONE_VIEWPORT = False
 
 
 class Viewer(Singleton):
@@ -148,20 +154,11 @@ class Viewer(Singleton):
     ) -> None:
         """Initialize Viewer state and consume the setup-time UI composition."""
         ensure_scene_objects_registered()
-        standalone_viewport = kwargs.get("_standalone_viewport", False)
+        standalone_viewport = kwargs.get("_standalone_viewport", _DEFAULT_STANDALONE_VIEWPORT)
         self._config = config if config is not None else Config()
         self._config.validate()
-        self.sidebar_items: list[UIItem]
-        if sidebar_items is not None:
-            self.sidebar_items = list(sidebar_items)
-        elif standalone_viewport:
-            self.sidebar_items = [
-                {"type": "SceneTree", "columns": [{"type": "label", "title": "Name", "text": lambda obj: obj.name}]},
-                {"type": "ObjectSetting"},
-            ]
-        else:
-            self.sidebar_items = default_sidebar_items()
-        self.settings_items = list(settings_items) if settings_items is not None else ([] if standalone_viewport else default_settings_items())
+        self.sidebar_items = list(sidebar_items) if sidebar_items is not None else default_sidebar_items()
+        self.settings_items = list(settings_items) if settings_items is not None else default_settings_items()
         _validate_sidebar_items(self.sidebar_items)
         _validate_settings_items(self.settings_items)
         if standalone_viewport and QApplication.instance() is None:
@@ -170,12 +167,13 @@ class Viewer(Singleton):
         self.app = self.create_app()
         self.running = False
         self._scene: ViewerScene | None = None
-        self._scene_document_path: Path | None = None
-        self._scene_document_historical = False
-        self._slice_viewport = Viewport(lighted=self.config.renderer.rendermode == "lighted") if standalone_viewport else None
-        self._scene_display = SceneDisplay(self._slice_viewport, vectorsize=self.config.vectorsize) if self._slice_viewport is not None else None
-        if self._scene_display is not None:
-            self._scene_display.attach(Scene())
+        self._scene_document: SceneDocument | None = None
+        self._active_scene_revision: str | None = None
+        self._revision_item_reader: _ItemReader | None = None
+        self._hierarchy_refresh_timer = QTimer() if standalone_viewport else None
+        if self._hierarchy_refresh_timer is not None:
+            self._hierarchy_refresh_timer.setSingleShot(True)
+            self._hierarchy_refresh_timer.timeout.connect(lambda: self._refresh_hierarchy(invalidate_history=False))
         self._overlay_layer = _OverlayLayer()
         self._snap_guide_layer = _SnapGuideLayer() if standalone_viewport else None
         self._undo_edits: list[EditTransaction] = []
@@ -186,59 +184,55 @@ class Viewer(Singleton):
             lambda guid: self._document.object(guid),
             lambda guid: self._document.annotation(guid),
         )
+        self._slice_viewport = (
+            Viewport(state=self.state, _automatic_background=lambda: self._content_color("viewport"), _preview_startup=not _DEFAULT_STANDALONE_VIEWPORT)
+            if standalone_viewport
+            else None
+        )
+        self._scene_display = (
+            SceneDisplay(self._slice_viewport, vectorsize=self.config.vectorsize, annotation_selected=self.state.annotation_selection.__contains__)
+            if self._slice_viewport is not None
+            else None
+        )
+        if self._scene_display is not None:
+            scene = _ViewportScene()
+            self._scene_document = SceneDocument(scene)
+            self._display_document_scene(scene)
         if self._slice_viewport is not None:
             self.state.set("renderer.view", self._slice_viewport.view)
         self.state.changed.connect(self._on_state_changed)
         self.commands = CommandRegistry(builtin_commands())
+        self.menu_items = default_menu_items()
+        self.toolbar_items = default_toolbar_items()
         if standalone_viewport:
-            self.menu_items: list[UIItem] = [
+            # The Scene document commands belong together on the opt-in path.
+            for menu in self.menu_items:
+                items = [item for item in menu.get("items", []) if item.get("command") not in {"viewer.load_scene", "viewer.save_scene"}]
+                menu["items"] = [item for index, item in enumerate(items) if item.get("type") != "separator" or (index and items[index - 1].get("type") != "separator")]
+            self.menu_items.insert(
+                0,
                 {
                     "title": "File",
                     "items": [
                         {"title": "Open Scene", "command": "viewer.load_scene"},
-                        {"title": "Revision History", "command": "viewer.show_revision_history"},
-                        {"title": "Open Previous Revision", "command": "viewer.open_previous_revision"},
-                        {"title": "Restore Previous Revision", "command": "viewer.restore_previous_revision"},
                         {"title": "Save Scene", "command": "viewer.save_scene"},
-                    ],
-                },
-                {"title": "Edit", "items": [{"title": "Undo", "command": "viewer.undo"}, {"title": "Redo", "command": "viewer.redo"}]},
-                {
-                    "title": "View",
-                    "items": [
-                        {
-                            "title": "Set Current View",
-                            "type": "group",
-                            "items": [
-                                {"title": mode.title(), "command": "viewer.change_view", "state": "renderer.view", "value": mode, "kwargs": {"mode": mode}}
-                                for mode in ("perspective", "top")
-                            ],
-                        },
                         {"type": "separator"},
-                        {"title": "Zoom Extents", "command": "viewer.zoom_extents"},
+                        {"title": "Add Revision", "command": "viewer.add_scene_revision"},
+                        {"title": "Revision History", "command": "viewer.show_revision_history"},
+                        {"title": "Return to Working Draft", "command": "viewer.return_to_working_draft"},
                     ],
                 },
-                {
-                    "title": "Measure",
-                    "items": [
-                        {"title": "Inspect Distance", "command": "viewer.inspect_distance"},
-                        {"title": "Add Fixed Distance Dimension", "command": "viewer.add_fixed_distance_dimension"},
-                        {"title": "Add Associative Distance Dimension", "command": "viewer.add_associative_distance_dimension"},
-                    ],
-                },
-            ]
-            self.toolbar_items: list[UIItem] = []
-        else:
-            self.menu_items = default_menu_items()
-            self.toolbar_items = default_toolbar_items()
+            )
         self.app.styleHints().colorSchemeChanged.connect(self._on_system_color_scheme_changed)
         self.set_appearance(self.config.ui.appearance)
         self.timer = QTimer()
         self.mouse = Mouse()
 
         self.eventmanager = EventManager()
-        self.ui = UI(self._slice_viewport) if self._slice_viewport is not None else UI()
+        self.ui = self._create_ui()
         if self._slice_viewport is not None:
+            self.ui.window.widget.closed.connect(self._finish_viewport)
+            self.app.aboutToQuit.connect(self._finish_viewport)
             self._slice_viewport.mouse_released.connect(self._select_at_viewport_release)
             self._slice_viewport.mouse_moved.connect(self._hover_at_viewport_move)
             self._slice_viewport.selection_box_released.connect(self._select_viewport_box)
@@ -258,15 +252,31 @@ class Viewer(Singleton):
         return self._config
 
     @property
-    def renderer(self) -> Renderer:
-        """The renderer displayed by the main viewport."""
-        return self.ui.viewport.renderer
+    def renderer(self) -> Renderer | Viewport:
+        """The active drawing widget for camera, display modes, and repainting.
+
+        Use the Viewer refresh methods to synchronize edits to scene content.
+
+        """
+        return self._drawing_widget
 
     @property
-    def scene(self) -> ViewerScene:
-        """The active viewer scene, created lazily on first access."""
-        if getattr(self, "_scene_display", None) is not None:
-            raise RuntimeError("Use the standalone viewport's Core scene attachment.")
+    def camera(self) -> "Camera":
+        """Camera: The camera of the active drawing viewport."""
+        return self._drawing_widget.camera
+
+    @property
+    def scene(self) -> Scene:
+        """The active scene.
+
+        Viewer-created scenes in a running opt-in viewport refresh after a
+        batch of additions or removals. Call `refresh_hierarchy()` after
+        direct tree edits or edits to a supplied Core Scene.
+
+        """
+        display = getattr(self, "_scene_display", None)
+        if display is not None and display.scene is not None:
+            return display.scene
         if self._scene is None:
             self._scene = ViewerScene()
             self._scene.attach(self)
@@ -274,9 +284,10 @@ class Viewer(Singleton):
 
     @scene.setter
     def scene(self, scene: Scene) -> None:
-        """Replace the active scene from serialized COMPAS scene data."""
+        """Replace the active scene, retaining the supplied Scene identity in the opt-in viewport."""
         if getattr(self, "_scene_display", None) is not None:
-            raise RuntimeError("Use the standalone viewport's Core scene attachment.")
+            self._attach_core_scene(scene)
+            return
         self.cancel_measurement()
         if self._scene is not None:
             self._scene.clear(clear_scene=False, clear_context=True, context="Viewer", runtime=self._scene)
@@ -304,29 +315,114 @@ class Viewer(Singleton):
 
     @property
     def _document(self) -> Scene:
-        display = getattr(self, "_scene_display", None)
-        if display is not None and display.scene is not None:
-            return display.scene
         return self.scene
 
     @property
-    def _drawing_widget(self) -> "QWidget":
+    def _drawing_widget(self) -> Renderer | Viewport:
         viewport = getattr(self, "_slice_viewport", None)
-        return viewport if viewport is not None else self.renderer
+        return viewport if viewport is not None else self.ui.viewport.renderer
 
-    def _attach_core_scene(self, scene: Scene, *, document_path: Path | None = None, historical: bool = False) -> None:
-        """Switch the standalone viewport to a supplied Core Scene by identity."""
+    def _attach_core_scene(self, scene: Scene, *, document: SceneDocument | None = None) -> None:
+        """Start a working document for the supplied Core Scene."""
+        document = document if document is not None else SceneDocument(scene)
+        if self.running:
+            document.ensure_baseline()
+        self._display_document_scene(document.draft)
+        self._scene_document = document
+        self._clear_edit_history()
+        self._finish_scene_switch(None)
+
+    def _switch_scene_revision(self, revision: str | None, label: str = "") -> None:
+        """Display a revision or resume the original working draft and its undo stack."""
+        document = self._scene_document
+        if document is None or revision == self._active_scene_revision:
+            return
+        scene, reader = (document.draft, None) if revision is None else document.open_revision(revision)
+        self._display_document_scene(scene)
+        self._revision_item_reader = reader
+        self._finish_scene_switch(revision, label)
+
+    def _display_document_scene(self, scene: Scene) -> None:
         display = self._scene_display
         if display is None:
             raise RuntimeError("Core scene attachment requires the standalone viewport.")
+        previous = display.scene
         display.attach(scene)
-        self._scene_document_path = document_path
-        self._scene_document_historical = historical
-        self.cancel_measurement()
+        if isinstance(previous, _ViewportScene):
+            previous._on_hierarchy_changed = None
+            previous._on_annotation_changed = None
+        if self._hierarchy_refresh_timer is not None:
+            self._hierarchy_refresh_timer.stop()
+        if isinstance(scene, _ViewportScene):
+            scene._on_hierarchy_changed = self._schedule_hierarchy_refresh
+            scene._on_annotation_changed = self._on_scene_annotation_changed
+            scene._content_color = self._content_color
+
+    def _schedule_hierarchy_refresh(self, rebuild_buffers: bool = True) -> None:
+        """Coalesce live Scene mutations until Qt can draw the next frame."""
+        timer = self._hierarchy_refresh_timer
+        if not self.running or timer is None:
+            return
         self._clear_edit_history()
+        selection = self.state.selection
+        objects = self.scene.object_store
+        if any(guid not in objects for guid in selection.guids):
+            selection.replace(objects[guid] for guid in selection.guids if guid in objects)
+        if rebuild_buffers and not timer.isActive():
+            timer.start()
+
+    def _on_scene_annotation_changed(self, entry: SceneAnnotation, added: bool) -> None:
+        """Synchronize a working annotation without altering the spatial drawing."""
+        display = self._scene_display
+        if not self.running or display is None:
+            return
+        if added:
+            if entry.item_guid in self.scene.item_store:
+                display.add_annotation(entry)
+        else:
+            display.refresh_annotations()
+            self.state.annotation_selection.remove(entry)
+        self._sync_view()
+
+    @property
+    def _viewing_revision(self) -> bool:
+        return getattr(self, "_active_scene_revision", None) is not None
+
+    @property
+    def _scene_document_item_reader(self) -> "_ItemReader | None":
+        if self._viewing_revision:
+            return self._revision_item_reader
+        document = getattr(self, "_scene_document", None)
+        return document.item_reader if document is not None else None
+
+    def _finish_scene_switch(self, revision: str | None, label: str = "") -> None:
+        was_viewing_revision = self._viewing_revision
+        self._active_scene_revision = revision
+        if revision is None:
+            self._revision_item_reader = None
+        self.cancel_measurement()
         self.state.annotation_selection.clear()
         self.state.selection.clear()
+        if was_viewing_revision != self._viewing_revision:
+            self.ui.menubar._update_revision_actions()
+            self.ui.sidebar._set_revision_read_only(self._viewing_revision)
+        window = self.ui.window
+        window.widget.setWindowTitle(f"{window.title} — {label} (read-only)" if revision is not None else window.title)
         self._sync_view()
+
+    def _bind_document_object_item(self, obj: SceneObject) -> bool:
+        """Resolve an unbound occurrence using the open document's saved revision."""
+        reader = self._scene_document_item_reader
+        scene = obj.scene
+        guid = obj.item_guid
+        if reader is None or scene is None or scene is not self._document or guid is None or guid in scene.item_store:
+            return False
+        try:
+            scene.bind(reader(guid, obj.guid))
+        except (TypeError, ValueError):
+            # An unreadable payload remains unresolved and cannot be shown.
+            return False
+        return True
 
     def _select_at_viewport_release(self, event: "QMouseEvent") -> None:
         if self.state.measurement.active:
@@ -419,7 +515,8 @@ class Viewer(Singleton):
             never falls back to fixed point anchors.
 
         """
-        self.state.measurement.start(mode)
+        if not self._viewing_revision:
+            self.state.measurement.start(mode)
 
     def cancel_measurement(self) -> bool:
         """Cancel active or retained transient measurement state.
@@ -500,14 +597,14 @@ class Viewer(Singleton):
     def _update_measurement_hover(self, screen_point: tuple[float, float]) -> None:
         """Update the active measurement's winner and point-snap palette."""
         display = getattr(self, "_scene_display", None)
-        source = display if display is not None else self.renderer
+        source = display if display is not None else cast(Renderer, self.renderer)
         query = source.query_snap_context_at(screen_point, SNAP_RADIUS)
         self.state.measurement.update_hover(query)
 
     def _accept_measurement_at(self, screen_point: tuple[float, float]) -> None:
         """Accept the semantic snap at one screen position."""
         display = getattr(self, "_scene_display", None)
-        source = display if display is not None else self.renderer
+        source = display if display is not None else cast(Renderer, self.renderer)
         query = source.query_snap_context_at(screen_point, SNAP_RADIUS)
         result = self.state.measurement.accept(
             query,
@@ -522,8 +619,9 @@ class Viewer(Singleton):
             label_background = Color(250 / 255, 250 / 255, 250 / 255, 230 / 255)
         else:
             label_background = Color(16 / 255, 22 / 255, 27 / 255, 230 / 255)
-        annotation = self._document.add_annotation(result, label_background=label_background, label_background_padding=2.0)
-        if display is not None:
+        scene = self._document
+        annotation = scene.add_annotation(result, label_background=label_background, label_background_padding=2.0)
+        if display is not None and (not isinstance(scene, _ViewportScene) or not self.running):
             display.add_annotation(annotation)
             self._sync_view()
         self.state.annotation_selection.replace((annotation,))
@@ -590,6 +688,24 @@ class Viewer(Singleton):
         app.setApplicationDisplayName(self.config.window.title)
         app.setWindowIcon(QIcon(str(self._window_icon_path())))
         return app
+
+    def _create_ui(self) -> UI:
+        """Match Cocoa's compositor to the opt-in widget while creating the interface."""
+        viewport = self._slice_viewport
+        if viewport is None:
+            return UI()
+        if self.app.platformName() != "cocoa":
+            return UI(viewport)
+        previous = QSurfaceFormat.defaultFormat()
+        if previous.profile() == QSurfaceFormat.OpenGLContextProfile.CoreProfile:
+            return UI(viewport)
+        # Qt creates the window's backing-store context during UI construction.
+        # Keep its format compatible with the viewport and restore the host default immediately.
+        QSurfaceFormat.setDefaultFormat(_viewport_surface_format())
+        try:
+            return UI(viewport)
+        finally:
+            QSurfaceFormat.setDefaultFormat(previous)
 
     def _window_icon_path(self) -> Path:
         """Return the configured absolute icon path or the packaged default."""
@@ -755,7 +871,7 @@ class Viewer(Singleton):
             display.set_selected(self.state.selection.guids)
             self.state.measurement.update_hover(SnapQuery())
         elif self.running:
-            self.renderer.rebuild_buffers()
+            cast(Renderer, self.renderer).rebuild_buffers()
         self._sync_view()
 
     def refresh_appearance(self, objects: Iterable[SceneObject] | None = None) -> None:
@@ -768,11 +884,14 @@ class Viewer(Singleton):
 
         """
         targets = self._sceneobjects(objects)
+        if getattr(self, "_scene_display", None) is not None:
+            self.refresh_geometry(targets)
+            return
         if not self.running:
             return
-        manager = self.renderer.buffer_manager
+        manager = cast(Renderer, self.renderer).buffer_manager
         for sceneobject in targets:
-            render_object = self.scene.render_objects.get(sceneobject.guid)
+            render_object = cast(ViewerScene, self.scene).render_objects.get(sceneobject.guid)
             if render_object is None:
                 continue
             manager.update_object_data(render_object)
@@ -782,6 +901,10 @@ class Viewer(Singleton):
     def _refresh_core_object_setting(self, obj: SceneObject, attribute: str, *, settings_only: bool) -> None:
         display = self._scene_display
         assert display is not None
+        if attribute == "show" and self._scene_document_item_reader is not None:
+            for target in (obj, *obj.descendants):
+                if target.show and all(ancestor.show for ancestor in target.ancestors):
+                    self._bind_document_object_item(target)
         if display.refresh_object_settings(obj, attribute, settings_only=settings_only):
             display.set_selected(self.state.selection.guids)
         # An edit can also change the visibility of another object's snap by
@@ -812,14 +935,36 @@ class Viewer(Singleton):
         no longer have the same parent meaning.
 
         """
-        self._clear_edit_history()
-        surviving = tuple(self.scene.object(guid) for guid in self.state.selection.guids if guid in self.scene.object_store)
-        if self.running:
-            self.renderer.rebuild_buffers()
+        if (timer := getattr(self, "_hierarchy_refresh_timer", None)) is not None:
+            timer.stop()
+        self._refresh_hierarchy(invalidate_history=True)
+
+    def _refresh_hierarchy(self, *, invalidate_history: bool) -> None:
+        scene = self.scene
+        surviving = tuple(scene.object(guid) for guid in self.state.selection.guids if guid in scene.object_store)
+        if (display := getattr(self, "_scene_display", None)) is not None:
+            display.attach(scene)
+            display.set_selected(self.state.selection.guids)
+            self.state.measurement.update_hover(SnapQuery())
+            annotations = {entry.guid: entry for entry in scene.annotations}
+            self.state.annotation_selection.replace(annotations[guid] for guid in self.state.annotation_selection.guids if guid in annotations)
+        elif self.running:
+            cast(Renderer, self.renderer).rebuild_buffers()
         else:
-            self.scene.prepare()
+            cast(ViewerScene, scene).prepare()
+        if invalidate_history and not self._viewing_revision:
+            self._clear_edit_history()
         if not self.state.selection.replace(surviving):
             self._sync_view()
+
+    def _prepare_scene_capture(self, display: SceneDisplay) -> None:
+        """Make setup or pending hierarchy edits available to image capture."""
+        if not self.running:
+            display.attach(self.scene)
+            display.set_selected(self.state.selection.guids)
+        elif (timer := self._hierarchy_refresh_timer) is not None and timer.isActive():
+            timer.stop()
+            self._refresh_hierarchy(invalidate_history=False)
 
     def refresh_annotations(self, entries: Iterable[SceneAnnotation] | None = None) -> None:
         """Refresh annotation graphics without rebuilding spatial buffers.
@@ -831,13 +976,18 @@ class Viewer(Singleton):
 
         """
         targets = self._annotations(entries)
+        if (display := getattr(self, "_scene_display", None)) is not None:
+            display.refresh_annotations()
+            self._sync_view()
+            return
+        scene = cast(ViewerScene, self.scene)
         if self.running:
             self.renderer.makeCurrent()
         try:
             for annotation in targets:
-                render_object = self.scene.annotation_render_objects.get(annotation.guid)
+                render_object = scene.annotation_render_objects.get(annotation.guid)
                 if render_object is None:
-                    render_object = self.scene.annotation_render_object(annotation)
+                    render_object = scene.annotation_render_object(annotation)
                 if not self.running:
                     continue
                 if not render_object._inited:
@@ -859,7 +1009,7 @@ class Viewer(Singleton):
             `True` if a transaction was undone, otherwise `False`.
 
         """
-        if not self._undo_edits:
+        if self._viewing_revision or not self._undo_edits:
             return False
         transaction = self._undo_edits[-1]
         self._apply_edit_transaction(transaction, forward=False)
@@ -876,7 +1026,7 @@ class Viewer(Singleton):
             `True` if a transaction was redone, otherwise `False`.
 
         """
-        if not self._redo_edits:
+        if self._viewing_revision or not self._redo_edits:
             return False
         transaction = self._redo_edits[-1]
         self._apply_edit_transaction(transaction, forward=True)
@@ -926,6 +1076,8 @@ class Viewer(Singleton):
         return tuple(result)
 
     def _record_edit(self, transaction: EditTransaction) -> None:
+        if self._viewing_revision:
+            raise ValueError("Switch to Working Draft before editing the Scene.")
         self._apply_edit_transaction(transaction, forward=True)
         self._undo_edits.append(transaction)
         self._redo_edits.clear()
@@ -983,7 +1135,7 @@ class Viewer(Singleton):
 
     def _refresh_transform(self, targets: tuple[SceneObject, ...], *, invalidate_history: bool) -> None:
         """Refresh local transform buffers and descendant world bounds."""
-        if invalidate_history:
+        if invalidate_history and not self._viewing_revision:
             self._clear_edit_history()
 
         expanded: list[SceneObject] = []
@@ -1002,14 +1154,23 @@ class Viewer(Singleton):
             return
 
         if self.running:
-            manager = self.renderer.buffer_manager
-            for sceneobject in targets:
-                render_object = self.scene.render_objects.get(sceneobject.guid)
-                if render_object is not None:
-                    manager.update_object_transform(render_object)
+            renderer = cast(Renderer, self.renderer)
+            owns_context = QOpenGLContext.currentContext() is not renderer.context()
+            if owns_context:
+                renderer.makeCurrent()
+            try:
+                manager = renderer.buffer_manager
+                runtime = cast(ViewerScene, self.scene)
+                for sceneobject in targets:
+                    render_object = runtime.render_objects.get(sceneobject.guid)
+                    if render_object is not None:
+                        manager.update_object_transform(render_object)
+            finally:
+                if owns_context:
+                    renderer.doneCurrent()
 
         for sceneobject in expanded:
-            render_object = self.scene.render_objects.get(sceneobject.guid)
+            render_object = cast(ViewerScene, self.scene).render_objects.get(sceneobject.guid)
             if render_object is not None and render_object._inited:
                 self._update_world_bounds(render_object)
 
@@ -1054,6 +1215,9 @@ class Viewer(Singleton):
 
     def _apply_appearance(self, appearance: Appearance) -> None:
         """Apply an appearance without changing the selected state value."""
+        if (set_color_scheme := getattr(self.app.styleHints(), "setColorScheme", None)) is not None:
+            schemes = {"light": Qt.ColorScheme.Light, "dark": Qt.ColorScheme.Dark, "system": Qt.ColorScheme.Unknown}
+            set_color_scheme(schemes[appearance])
         effective = self._effective_appearance(appearance)
         self.app.setPalette(application_palette(effective))
         self.app.setStyleSheet(application_stylesheet(effective))
@@ -1080,6 +1244,21 @@ class Viewer(Singleton):
             self._apply_appearance(cast(Appearance, value))
         elif path == "renderer.view" and self._slice_viewport is not None:
             self._slice_viewport._set_view(cast("ViewMode", value))
+        elif (
+            path
+            in {
+                "renderer.rendermode",
+                "renderer.backgroundcolor",
+                "renderer.selectioncolor",
+                "renderer.show_grid",
+                "renderer.show_gridz",
+                "renderer.gridmode",
+                "renderer.gridcolor",
+                "renderer.gridsize",
+            }
+            and self._slice_viewport is not None
+        ):
+            self._slice_viewport.update()
         elif path == "selection" and hasattr(self, "ui"):
             display = getattr(self, "_scene_display", None)
             if display is not None:
@@ -1113,15 +1292,39 @@ class Viewer(Singleton):
         return "dark" if app.palette().color(QPalette.ColorRole.Window).lightness() < 128 else "light"
 
     def show(self) -> None:
-        """Initialize the interface and enter the Qt event loop."""
+        """Show the interface, reusing any event loop that the opt-in viewport is hosted in."""
+        viewport = self._slice_viewport
+        host_running = viewport is not None and QThread.currentThread().loopLevel() > 0
+        if host_running:
+            self.ui.window.widget.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+        self.set_appearance(self.config.ui.appearance)
+        if (display := getattr(self, "_scene_display", None)) is not None:
+            display.attach(self.scene)
+            display.set_selected(self.state.selection.guids)
+            if self._scene_document is not None:
+                self._scene_document.ensure_baseline()
         self.running = True
-        self.ui.init()
         try:
-            self.app.exec()
-        finally:
-            viewport = getattr(self, "_slice_viewport", None)
-            if viewport is not None:
-                viewport.close()
+            self.ui.init()
+        except BaseException:
+            self._finish_viewport()
+            raise
+        if not host_running:
+            try:
+                self.app.exec()
+            finally:
+                self._finish_viewport()
+
+    def _finish_viewport(self) -> None:
+        """Release the Viewer window's OpenGL state and stop its work timers."""
+        viewport = self._slice_viewport
+        if viewport is None or not self.running:
+            return
+        self.running = False
+        self.timer.stop()
+        if self._hierarchy_refresh_timer is not None:
+            self._hierarchy_refresh_timer.stop()
+        viewport._release_gl()
 
     def save_image(
         self,
@@ -1175,6 +1378,8 @@ class Viewer(Singleton):
             raise ValueError("Image width and height must be positive integers.")
 
         window = self.ui.window.widget
+        if (display := getattr(self, "_scene_display", None)) is not None:
+            self._prepare_scene_capture(display)
 
         if self.running:
             if zoom_extents:
@@ -1203,7 +1408,7 @@ class Viewer(Singleton):
                     frame_scene(self)
                 renderer.update()
                 self.app.processEvents()
-                image = renderer.grabFramebuffer()
+                image = renderer.grabFramebuffer().scaled(width, height)
             finally:
                 window.hide()
                 window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, False)
@@ -1285,6 +1490,8 @@ class Viewer(Singleton):
         renderer = self.renderer
         window = self.ui.window.widget
         was_running = self.running
+        if (display := getattr(self, "_scene_display", None)) is not None:
+            self._prepare_scene_capture(display)
         previous_minimum = renderer.minimumSize()
         previous_maximum = renderer.maximumSize()
 
@@ -1306,6 +1513,8 @@ class Viewer(Singleton):
 
             for frame in range(frames):
                 update(frame)
+                if display is not None:
+                    self._prepare_scene_capture(display)
                 renderer.update()
                 self.app.processEvents()
                 image = renderer.grabFramebuffer()
@@ -1356,7 +1565,7 @@ class Viewer(Singleton):
                     return
                 func(self.frame_count)
                 self.frame_count += 1
-                self.renderer.update()
+                self._drawing_widget.update()
 
             self.timer.timeout.connect(wrapper)
             self.timer.start(interval)

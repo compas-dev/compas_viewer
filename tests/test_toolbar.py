@@ -388,9 +388,21 @@ def test_unsupported_state_clears_exclusive_buttons_until_supported_state_return
 
 def test_custom_toolbar_buttons_preserve_existing_unbound_schema(monkeypatch):
     items = [{"title": "Front", "type": "button", "command": "viewer.change_view", "kwargs": {"mode": "front"}}]
-    toolbar, _viewer, _render_command, view_command, _app, window = _toolbar(monkeypatch, items=items)
-    button = toolbar.widget.widgetForAction(toolbar.widget.actions()[0])
+    toolbar, _viewer, _render_command, view_command, app, window = _toolbar(monkeypatch, items=items)
+    leading_space, action = toolbar.widget.actions()
+    button = toolbar.widget.widgetForAction(action)
     assert isinstance(button, QPushButton)
+
+    window.show()
+    app.processEvents()
+    position = button.pos()
+    height = toolbar.widget.height()
+    leading_space.setVisible(False)
+    app.processEvents()
+    assert button.x() < position.x()
+    assert button.y() == position.y() and toolbar.widget.height() == height
+    leading_space.setVisible(True)
+    app.processEvents()
 
     QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 

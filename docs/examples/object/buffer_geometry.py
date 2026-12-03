@@ -22,7 +22,7 @@ facecolor = np.tile([0.9, 0.4, 0.1, 1.0], (len(vertices), 1))
 edge_geometry = BufferGeometry.from_vertices_and_edges(vertices, edges, linecolor=linecolor)
 triangle_geometry = BufferGeometry.from_vertices_and_triangles(vertices, triangles, facecolor=facecolor)
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 viewer.scene.add(edge_geometry, name="Indexed edges")
 viewer.scene.add(
     triangle_geometry,

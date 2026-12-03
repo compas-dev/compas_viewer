@@ -1,6 +1,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+from typing import cast
 
+from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import QDialog
 from PySide6.QtWidgets import QDialogButtonBox
 from PySide6.QtWidgets import QLabel
@@ -17,11 +20,16 @@ from compas.geometry import Cone
 from compas.geometry import Curve
 from compas.geometry import Cylinder
 from compas.geometry import Frame
+from compas.geometry import Line
+from compas.geometry import Point
+from compas.geometry import Pointcloud
+from compas.geometry import Polyline
 from compas.geometry import Sphere
 from compas.geometry import Surface
 from compas.geometry import Torus
 from compas.geometry import Vector
 from compas.scene import FrameObject
+from compas.scene import GeometryObject
 from compas.scene import SceneItemNotBoundError
 from compas.scene import SceneObject
 from compas.scene import ShapeObject
@@ -37,6 +45,10 @@ from .component import Component
 from .container import Container
 from .numberedit import NumberEdit
 from .textedit import TextEdit
+
+if TYPE_CHECKING:
+    from compas_viewer.renderer import Renderer
+    from compas_viewer.scene import ViewerScene
 
 _BUFFER_SETTING_ATTRIBUTES = {
     "show",
@@ -128,6 +140,7 @@ class ObjectSetting(Container):
 
     def __init__(self) -> None:
         super().__init__(container_type="scrollable", compact=True)
+        self._populated_object: SceneObject | None = None
 
     @property
     def selected(self) -> list[SceneObject]:
@@ -136,13 +149,22 @@ class ObjectSetting(Container):
 
     def update(self) -> None:
         """Update the layout with the latest object settings."""
-        if len(self.selected) == 1:
-            self.populate(self.selected[0])
-        elif len(self.selected) > 1:
-            self.reset()
-            self.display_text(f"{len(self.selected)} objects selected")
+        selected = self.selected
+        if len(selected) == 1:
+            obj = selected[0]
+            if obj is self._populated_object:
+                focus = QApplication.focusWidget()
+                if (focus is not None and self.widget.isAncestorOf(focus)) or QApplication.activeModalWidget() is not None:
+                    # Geometry refreshes can arrive on every animation frame.
+                    # Keep the controls and their live bindings during an edit.
+                    return
+            self.populate(obj)
+        elif selected:
+            self._populated_object = None
+            self.display_text(f"{len(selected)} objects selected")
             self._add_details_button(enabled=True)
         else:
+            self._populated_object = None
             self.display_text("No object selected")
             self._add_details_button(enabled=False)
 
@@ -156,32 +178,87 @@ class ObjectSetting(Container):
 
         """
         self.reset()
-        controls = []
+        sections: dict[str, list[Component]] = {name: [] for name in ("", "Visibility", "Colors", "Sizes", "Resolution", "Other Settings")}
         display = getattr(self.viewer, "_scene_display", None)
+        standalone = isinstance(display, SceneDisplay)
         topology = None
-        attributes = self._editable_attributes(obj, standalone=isinstance(display, SceneDisplay))
-        if isinstance(display, SceneDisplay):
-            attributes.setdefault("show", None)
+        item = None
+        titles: dict[str, str] = {}
+        if standalone:
+            self.viewer._bind_document_object_item(obj)
+        if standalone or isinstance(obj, GeometryObject):
             try:
-                if isinstance(obj.item, Brep):
-                    topology = display.brep_topology_visibility(obj)
+                item = obj.item
             except SceneItemNotBoundError:
                 pass
-        for name, callback in attributes.items():
+        if isinstance(item, (Point, Pointcloud)):
+            titles = {"show": "Visible", "pointcolor": "Point color", "pointsize": "Point size"}
+        elif standalone:
+            if isinstance(item, Brep):
+                topology = display.brep_topology_visibility(obj)
+            elif isinstance(item, (Curve, Line, Polyline)):
+                titles = {
+                    "show": "Visible",
+                    "show_lines": "Show stroke",
+                    "linecolor": "Stroke color",
+                    "linewidth": "Stroke width",
+                    "pointcolor": "Point color",
+                    "pointsize": "Point size",
+                }
+            elif isinstance(item, Frame):
+                titles = {
+                    "show": "Visible",
+                    "show_lines": "Show axes",
+                    "linewidth": "Axis width",
+                    "size": "Axis length",
+                    "show_points": "Show origin",
+                    "pointcolor": "Origin color",
+                    "pointsize": "Origin size",
+                }
+        attributes = self._editable_attributes(obj, standalone=standalone)
+        if standalone or isinstance(item, (Point, Pointcloud)):
+            attributes.setdefault("show", None)
+        for name in dict.fromkeys(("name", "show", *titles, *attributes)):
+            if name not in attributes:
+                continue
             viewport_state = topology if name in {"show_edges", "show_vertices"} else None
-            control = self._create_control(_EditableAttributeBinding(obj, name, callback, viewport_state=viewport_state), brep_topology=topology is not None)
+            binding = _EditableAttributeBinding(obj, name, attributes[name], viewport_state=viewport_state)
+            control = self._create_control(binding, brep_topology=topology is not None, title=titles.get(name), limit_opacity=bool(titles))
             if control is not None:
-                controls.append(control)
-        for control in controls:
-            self.add(control)
+                sections[self._control_section(name, control)].append(control)
+        assert self.layout is not None
+        for section, controls in sections.items():
+            if section and controls:
+                heading = QLabel(section)
+                heading.setObjectName("objectSettingsSection")
+                font = heading.font()
+                font.setBold(True)
+                heading.setFont(font)
+                heading.setContentsMargins(6, 4, 6, 0)
+                self.layout.addWidget(heading)
+            for control in controls:
+                self.add(control)
         self._add_details_button(enabled=True)
+        self._populated_object = obj
 
-    def _create_control(self, binding: _EditableAttributeBinding, *, brep_topology: bool = False) -> Component | None:
+    @staticmethod
+    def _control_section(name: str, control: Component) -> str:
+        if name == "name":
+            return ""
+        if name == "show" or name.startswith(("show_", "hide_")):
+            return "Visibility"
+        if isinstance(control, ColorPicker) or name in {"opacity", "use_vertexcolors"}:
+            return "Colors"
+        if name in {"u", "v"}:
+            return "Resolution"
+        if isinstance(control, NumberEdit) and name.endswith(("size", "width", "length")):
+            return "Sizes"
+        return "Other Settings"
+
+    def _create_control(self, binding: _EditableAttributeBinding, *, brep_topology: bool = False, title: str | None = None, limit_opacity: bool = False) -> Component | None:
         """Create a control inferred from the current attribute value."""
         value = binding.value
-        titles = {"u": "U Resolution", "v": "V Resolution"}
-        if isinstance(binding.sceneobject, FrameObject) and isinstance(getattr(self.viewer, "_scene_display", None), SceneDisplay):
-            titles["show_points"] = "Show point"
+        titles = {"u": "U Resolution", "v": "V Resolution", "use_vertexcolors": "Use vertex colors"}
         if brep_topology:
             titles.update({"linecolor": "Edge color", "linewidth": "Edge width", "pointcolor": "Vertex color", "pointsize": "Vertex size"})
         elif isinstance(binding.sceneobject, (ShapeObject, SurfaceObject)):
@@ -192,12 +269,14 @@ class ObjectSetting(Container):
                     "linewidth": "Wireframe width",
                 }
             )
-        title = titles.get(binding.name, binding.name.replace("_", " ").capitalize())
+        title = title or titles.get(binding.name, binding.name.replace("_", " ").capitalize())
 
         binding.refresh = self._refresh_object
         if isinstance(value, bool):
             return BooleanToggle(binding, "value", title=title)
         if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if limit_opacity and binding.name == "opacity":
+                return NumberEdit(binding, "value", title=title, min_val=0, max_val=1, decimals=2)
             if binding.integer_only:
                 control = NumberEdit(binding, "value", title=title, step=1.0, decimals=0)
                 if binding.name in {"u", "v"}:
@@ -224,13 +303,17 @@ class ObjectSetting(Container):
                 tree.update(refresh=True)
             return
 
-        render_object = self.scene.render_object(sceneobject)
+        render_object = cast("ViewerScene", self.scene).render_object(sceneobject)
+        renderer = cast("Renderer", self.viewer.renderer)
         if attribute in {"u", "v"} and isinstance(sceneobject, (ShapeObject, SurfaceObject)):
             render_object.refresh_data()
-            self.viewer.renderer.rebuild_buffers()
+            renderer.rebuild_buffers()
             self.viewer.ui.sidebar.sceneform.update(refresh=True)
+        elif attribute == "use_vertexcolors":
+            render_object.refresh_data()
+            if self.viewer.running:
+                renderer.rebuild_buffers()
         elif attribute in _BUFFER_SETTING_ATTRIBUTES:
-            renderer = self.viewer.renderer
             if self.viewer.running:
                 renderer.makeCurrent()
                 try:
@@ -241,20 +324,23 @@ class ObjectSetting(Container):
                 self.viewer.ui.sidebar.sceneform.update(refresh=True)
         else:
             render_object.update(update_data=True)
-        self.viewer.renderer.update()
+        renderer.update()
 
     @staticmethod
     def _editable_attributes(obj: SceneObject, *, standalone: bool = False) -> dict[str, Callable[[SceneObject, object], None] | None]:
         """Return the normalized Viewer attributes for the represented producer."""
         attributes = dict(scene_editable_attributes("Viewer", obj))
         item = None
-        if standalone or isinstance(obj, (ShapeObject, SurfaceObject)):
+        if standalone or isinstance(obj, GeometryObject):
             try:
                 item = obj.item
             except SceneItemNotBoundError:
                 pass
-        if standalone and isinstance(item, Curve):
-            for name in ("show_surfaces", "surfacecolor", "show_lines"):
+        if isinstance(item, (Point, Pointcloud)):
+            for name in ("show_points", "show_surfaces", "surfacecolor", "show_lines", "linecolor", "linewidth"):
+                attributes.pop(name, None)
+        if standalone and isinstance(item, (Curve, Line, Polyline)):
+            for name in ("show_surfaces", "surfacecolor"):
                 attributes.pop(name, None)
         if standalone and isinstance(item, Vector):
             for name in ("show_points", "pointcolor", "pointsize", "surfacecolor"):
@@ -262,6 +348,8 @@ class ObjectSetting(Container):
         if standalone and isinstance(item, Frame):
             for name in ("show_surfaces", "surfacecolor", "linecolor"):
                 attributes.pop(name, None)
+            if isinstance(obj, FrameObject):
+                attributes.setdefault("size", None)
         if standalone and isinstance(item, Brep):
             topology_names = {"show_points": "show_vertices", "show_lines": "show_edges"}
             attributes = {topology_names.get(name, name): None if name in topology_names else callback for name, callback in attributes.items()}

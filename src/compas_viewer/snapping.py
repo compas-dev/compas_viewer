@@ -11,10 +11,13 @@ from uuid import UUID
 
 from compas.datastructures import Graph
 from compas.datastructures import Mesh
+from compas.geometry import Circle
+from compas.geometry import Frame
 from compas.geometry import Line
 from compas.geometry import Point
 from compas.geometry import Polyline
 from compas.scene import ComponentAnchor
+from compas.scene import GeometryObject
 from compas.scene import SceneItemNotBoundError
 from compas.scene import SceneObject
 
@@ -37,7 +40,6 @@ type VisibilityProvider = Callable[["ProjectedPoint"], bool]
 
 
 _UNSTABLE_COMPONENT_ERROR = "The snapped component does not have a stable serializable key."
-_POLYLINE_ASSOCIATION_ERROR = "Polyline vertices have no stable key for an associative dimension."
 # The measurement point is twelve logical pixels wide. Depth qualification
 # allows two units of the 24-bit acquisition buffer.
 _SNAP_POINT_FOOTPRINT_RADIUS = 6
@@ -52,6 +54,15 @@ class SnapKind(StrEnum):
     NODE = "node"
     LINE_ENDPOINT = "line_endpoint"
     POLYLINE_VERTEX = "polyline_vertex"
+    CIRCLE_CENTER = "circle_center"
+    FRAME_ORIGIN = "frame_origin"
+
+
+_ASSOCIATION_ERRORS = {
+    SnapKind.POLYLINE_VERTEX: "Polyline vertices have no stable key for an associative dimension.",
+    SnapKind.CIRCLE_CENTER: "Circle centers are available for inspection and fixed dimensions.",
+    SnapKind.FRAME_ORIGIN: "Frame origins are available for inspection and fixed dimensions.",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,7 +123,7 @@ class SnapResult:
     @property
     def supports_association(self) -> bool:
         """Whether the result can form a durable component anchor."""
-        return self.kind is not SnapKind.POLYLINE_VERTEX and self.association_error is None
+        return self.kind not in _ASSOCIATION_ERRORS and self.association_error is None
 
     def component_anchor(self) -> ComponentAnchor | None:
         """Return the durable component anchor, if supported.
@@ -136,7 +147,7 @@ class SnapResult:
                 if self.component not in (0, 1):
                     raise ValueError("A Line endpoint snap requires component 0 or 1.")
                 return ComponentAnchor(self.object_guid, "line", parameter=0.0 if self.component == 0 else 1.0)
-            case SnapKind.POLYLINE_VERTEX:
+            case SnapKind.POLYLINE_VERTEX | SnapKind.CIRCLE_CENTER | SnapKind.FRAME_ORIGIN:
                 return None
 
 
@@ -258,7 +269,7 @@ def query_snaps(
         visibility filtering and are display guidance only.
 
     """
-    return _query_snaps(sceneobjects, screen_point, radius=radius, project=project, is_visible=is_visible, include_linear_points=False)
+    return _query_snaps(sceneobjects, screen_point, radius=radius, project=project, is_visible=is_visible, include_viewport_points=False)
 
 
 def _query_snaps(
@@ -268,13 +279,13 @@ def _query_snaps(
     radius: float,
     project: ProjectionProvider,
     is_visible: VisibilityProvider | None,
-    include_linear_points: bool,
+    include_viewport_points: bool,
 ) -> SnapQuery:
     candidates: list[_Candidate] = []
     for sceneobject in tuple(sceneobjects):
         if not sceneobject.show:
             continue
-        candidates.extend(_object_candidates(sceneobject, screen_point, project, include_linear_points=include_linear_points))
+        candidates.extend(_object_candidates(sceneobject, screen_point, project, include_viewport_points=include_viewport_points))
     points = tuple(candidate.result() for candidate in candidates)
 
     eligible = (candidate for candidate in candidates if candidate.screen_distance <= radius and (is_visible is None or is_visible(candidate.projection)))
@@ -287,7 +298,7 @@ def _object_candidates(
     screen_point: ScreenPoint,
     project: ProjectionProvider,
     *,
-    include_linear_points: bool,
+    include_viewport_points: bool,
 ) -> Iterable[_Candidate]:
     try:
         item = sceneobject.item
@@ -307,11 +318,22 @@ def _object_candidates(
     if isinstance(item, Graph):
         points = ((key, item.node_point(key).transformed(transformation)) for key in item.nodes())
         return _network_candidates(sceneobject.guid, SnapKind.NODE, points, screen_point, project)
-    if include_linear_points and isinstance(item, (Line, Polyline)):
+    if not include_viewport_points:
+        return ()
+    if isinstance(item, (Line, Polyline)):
         kind = SnapKind.LINE_ENDPOINT if isinstance(item, Line) else SnapKind.POLYLINE_VERTEX
         points = ((index, point.transformed(transformation)) for index, point in enumerate(item))
         return _network_candidates(sceneobject.guid, kind, points, screen_point, project)
-    return ()
+    if not isinstance(sceneobject, GeometryObject) or not sceneobject.show_points:
+        return ()
+    if isinstance(item, Circle):
+        point, kind = item.center, SnapKind.CIRCLE_CENTER
+    elif isinstance(item, Frame):
+        point, kind = item.point, SnapKind.FRAME_ORIGIN
+    else:
+        return ()
+    candidate = _point_candidate(point.transformed(transformation), sceneobject.guid, kind, screen_point, project)
+    return (candidate,) if candidate is not None else ()
 
 
 def _network_candidates(
@@ -358,10 +380,8 @@ def _point_candidate_from_projection(
     if projection is None:
         return None
     component: ComponentKey | None = None
-    association_error = None
-    if kind is SnapKind.POLYLINE_VERTEX:
-        association_error = _POLYLINE_ASSOCIATION_ERROR
-    elif kind is not SnapKind.POINT:
+    association_error = _ASSOCIATION_ERRORS.get(kind)
+    if association_error is None and kind is not SnapKind.POINT:
         if _is_component_key(raw_component):
             component = raw_component
         else:

@@ -151,6 +151,11 @@ class ToolBar(Component):
         )
         self.viewer.state.changed.connect(self._on_state_changed)
         self.load_items()
+        if actions := self.widget.actions():
+            # Qt's toolbar style padding also increases the vertical inset.
+            leading_space = QWidget(self.widget)
+            leading_space.setFixedSize(7, 0)
+            self.widget.insertWidget(actions[0], leading_space)
 
     @property
     def items(self) -> list[UIItem]:
@@ -327,8 +332,12 @@ class ToolBar(Component):
         self._focus_restorer.request()
 
     def _set_renderer_focus(self) -> None:
-        """Resolve the initialized renderer and give it interaction focus."""
-        self.viewer.renderer.setFocus(Qt.FocusReason.OtherFocusReason)
+        """Return keyboard focus to the active drawing widget."""
+        viewer = self.viewer
+        drawing_widget = getattr(viewer, "_drawing_widget", None)
+        if drawing_widget is None:
+            drawing_widget = viewer.renderer
+        drawing_widget.setFocus(Qt.FocusReason.OtherFocusReason)
 
     def _add_select(self, item: UIItem) -> None:
         """Add one labeled, state-bound selector to the toolbar."""

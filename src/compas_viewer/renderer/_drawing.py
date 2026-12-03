@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from dataclasses import field
 from itertools import product
-from math import hypot
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 
 import numpy as np
 
-from compas.colors import Color
 from compas.datastructures import Graph
 from compas.datastructures import Mesh
 from compas.datastructures import VolMesh
@@ -49,7 +46,6 @@ from compas.geometry import Surface
 from compas.geometry import ToroidalSurface
 from compas.geometry import Torus
 from compas.geometry import Vector
-from compas.geometry import transform_points_numpy
 from compas.itertools import linspace
 from compas.scene import FrameObject
 from compas.scene import GeometryObject
@@ -62,21 +58,25 @@ from compas.scene import VectorObject
 from compas.scene import VolMeshObject
 from compas_viewer._scene_document import visible_scene_objects
 from compas_viewer.config import Config
+from compas_viewer.scene.bufferobject import BufferGeometry
+from compas_viewer.scene.bufferobject import BufferObject
 from compas_viewer.scene.graphobject import GraphObject
 from compas_viewer.scene.meshobject import MeshObject
 
+from ._brep import BrepRenderer
+from ._drawing_data import Drawing
+from ._drawing_data import _point_drawing
+from ._drawing_data import _set_smooth_faces
 from ._glyphs import _glyph_drawing
 from ._volmesh import _volmesh_drawing
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from collections.abc import Iterator
     from collections.abc import Sequence
     from uuid import UUID
 
     from numpy.typing import NDArray
 
-    from compas.geometry import Transformation
     from compas.scene import Scene
     from compas.scene import SceneObject
     from compas.typing import RealInput
@@ -84,65 +84,6 @@ if TYPE_CHECKING:
 
 
 _PARAMETRIC_SURFACES = (PlanarSurface, CylindricalSurface, ConicalSurface, SphericalSurface, ToroidalSurface, NurbsSurface)
-
-
-@dataclass(eq=False, slots=True)
-class Drawing:
-    """CPU geometry channels and settings consumed by the buffer manager."""
-
-    _frontfaces_data: ShaderDataType | None = None
-    _backfaces_data: ShaderDataType | None = None
-    _lines_data: ShaderDataType | None = None
-    _points_data: ShaderDataType | None = None
-    _frontfaces_normals: NDArray[np.float32] | None = None
-    _backfaces_normals: NDArray[np.float32] | None = None
-    _arrowhead_data: tuple[tuple[float, float, float, float], ...] | None = None
-    _measurement_points: bool = False
-    transformation: Transformation | None = None
-    show: bool = True
-    show_faces: bool = True
-    show_lines: bool = False
-    show_points: bool = False
-    opacity: float = 1.0
-    pointsize: float = 1.0
-    linewidth: float = 1.0
-    is_selected: bool = False
-    instance_color: Color = field(default_factory=Color.black)
-    _mesh_vertices: dict[str, tuple[NDArray[np.float64], NDArray[np.object_]]] | None = None
-
-    def _visible_positions(self) -> Iterator[NDArray[np.float64]]:
-        if not self.show:
-            return
-        for enabled, data in (
-            (self.show_points, self._points_data),
-            (self.show_lines, self._lines_data),
-            (self.show_faces, self._frontfaces_data),
-            (self.show_faces, self._backfaces_data),
-        ):
-            if not enabled or data is None or not len(data[2]):
-                continue
-            positions = np.asarray(data[0], dtype=np.float64).reshape(-1, 3)
-            used = np.zeros(len(positions), dtype=bool)
-            used[np.asarray(data[2], dtype=np.intp).ravel()] = True
-            points = positions[used]
-            if self.transformation is not None:
-                points = transform_points_numpy(points, self.transformation.matrix)
-            yield points
-            if data is self._frontfaces_data and self._arrowhead_data is not None:
-                tip, base, _ = points
-                # Account for the shader's projected width and end-on length in Zoom Extents.
-                radius = float(np.linalg.norm(tip - base)) * hypot(self._arrowhead_data[1][3], 0.25)
-                yield base + radius * np.asarray(list(product((-1, 1), repeat=3)))
-
-    def move_vertex(self, vertex: int, position: tuple[float, float, float]) -> dict[str, NDArray[np.intp]]:
-        assert self._mesh_vertices is not None
-        changed = {}
-        for channel, (positions, keys) in self._mesh_vertices.items():
-            rows = np.flatnonzero(keys == vertex)
-            if rows.size:
-                positions[rows] = position
-                changed[channel] = rows
-        return changed
 
 
 class _DrawingSettings(NamedTuple):
@@ -189,8 +130,17 @@ def _drawing_settings(target: SceneObject, brep_topology: _BrepTopologyVisibilit
         return _DrawingSettings(False, target.show_lines, target.show_surfaces, target.pointsize, target.linewidth, target.opacity)
     if isinstance(target, GeometryObject):
         item = target.item
+        if isinstance(item, BufferGeometry):
+            return _DrawingSettings(
+                target.show_points and item.points is not None,
+                target.show_lines and item.edges is not None,
+                target.show_surfaces and item.triangles is not None,
+                target.pointsize,
+                target.linewidth,
+                target.opacity,
+            )
         if isinstance(item, (Point, Pointcloud)):
-            return _DrawingSettings(target.show_points, False, False, target.pointsize, target.linewidth, target.opacity)
+            return _DrawingSettings(True, False, False, target.pointsize, target.linewidth, target.opacity)
         if isinstance(item, (Capsule, Cone, Cylinder, Torus)):
             return _DrawingSettings(target.show_points, False, target.show_surfaces, target.pointsize, target.linewidth, target.opacity)
         if isinstance(item, Brep):
@@ -204,9 +154,7 @@ def _drawing_settings(target: SceneObject, brep_topology: _BrepTopologyVisibilit
             )
         if isinstance(target, SurfaceObject) and isinstance(item, _PARAMETRIC_SURFACES):
             return _DrawingSettings(False, False, target.show_surfaces, target.pointsize, target.linewidth, target.opacity)
-        if isinstance(item, Curve):
-            return _DrawingSettings(target.show_points, True, False, target.pointsize, target.linewidth, target.opacity)
-        faces = target.show_surfaces and not isinstance(item, (Line, Polyline))
+        faces = target.show_surfaces and not isinstance(item, (Curve, Line, Polyline))
         return _DrawingSettings(target.show_points, target.show_lines, faces, target.pointsize, target.linewidth, target.opacity)
     return None
 
@@ -227,7 +175,9 @@ def scene_drawing(scene: Scene, target: SceneObject, convert_extension: Callable
     item = target.item
     if item is None:
         return None
-    if isinstance(target, ShapeObject) and isinstance(item, Sphere):
+    if isinstance(target, GeometryObject) and isinstance(item, BufferGeometry):
+        drawing = _buffer_drawing(scene, target)
+    elif isinstance(target, ShapeObject) and isinstance(item, Sphere):
         drawing = _sphere_drawing(target, item)
     elif isinstance(target, ShapeObject) and isinstance(item, Box):
         drawing = _box_drawing(target, item)
@@ -242,7 +192,7 @@ def scene_drawing(scene: Scene, target: SceneObject, convert_extension: Callable
     elif isinstance(target, SurfaceObject) and isinstance(item, _PARAMETRIC_SURFACES):
         drawing = _parametric_surface_drawing(target, item)
     elif isinstance(target, GeometryObject) and isinstance(item, Brep):
-        drawing = _brep_drawing(target, item)
+        drawing = BrepRenderer.draw(target, item)
     elif isinstance(target, GeometryObject) and isinstance(item, (Point, Pointcloud)):
         drawing = _point_drawing(target, item.points if isinstance(item, Pointcloud) else (item,))
     elif isinstance(target, GeometryObject) and isinstance(item, (Arc, Circle, Ellipse)):
@@ -289,9 +239,13 @@ def scene_drawing(scene: Scene, target: SceneObject, convert_extension: Callable
     return drawing
 
 
-def _point_drawing(target: GeometryObject, points: Sequence[Point]) -> Drawing:
+def _buffer_drawing(scene: Scene, target: GeometryObject) -> Drawing:
+    source = BufferObject(sceneobject=target, runtime=scene)
     return Drawing(
-        _points_data=([list(point) for point in points], [target.pointcolor or target.color] * len(points), range(len(points))),
+        _points_data=source._read_points_data(),
+        _lines_data=source._read_lines_data(),
+        _frontfaces_data=source._read_frontfaces_data(),
+        _backfaces_data=source._read_backfaces_data(),
         transformation=target.worldtransformation,
     )
 
@@ -491,56 +445,6 @@ def _structured_triangles(boundary: PolygonalSurface, positions: NDArray[np.floa
     corners = positions[indices]
     cross = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     return indices[np.any(cross != 0, axis=1)]
-
-
-def _set_smooth_faces(target: GeometryObject, drawing: Drawing, positions: NDArray[np.float64], triangles: NDArray[np.intp], normals: NDArray[np.float64]) -> None:
-    colors = [target.surfacecolor or target.color] * len(positions)
-    drawing._frontfaces_data = (positions, colors, triangles)
-    drawing._backfaces_data = (positions, colors, triangles[:, ::-1])
-    drawing._frontfaces_normals = normals.astype(np.float32)
-    drawing._backfaces_normals = -drawing._frontfaces_normals
-
-
-def _brep_drawing(target: GeometryObject, brep: Brep) -> Drawing:
-    tessellation = brep.to_tessellation()
-    positions = np.asarray(tessellation.vertices, dtype=np.float64).reshape(-1, 3)
-    triangles = np.asarray(tessellation.triangles, dtype=np.intp).reshape(-1, 3)
-    if tessellation.vertex_normals is not None:
-        normals = np.asarray(tessellation.vertex_normals, dtype=np.float64).reshape(-1, 3)
-    else:
-        # OCC shares indices within each native face and keeps adjacent faces
-        # separate. Average by index so shading preserves sharp joins.
-        normals = _indexed_vertex_normals(positions, triangles)
-    drawing = _point_drawing(target, brep.points)
-    edge_points: list[list[RealInput]] = []
-    segments: list[tuple[int, int]] = []
-    for polyline in tessellation.polylines:
-        points = [list(point) for point in polyline]
-        offset = len(edge_points)
-        segments.extend((offset + i - 1, offset + i) for i in range(1, len(points)) if points[i - 1] != points[i])
-        edge_points.extend(points)
-    drawing._lines_data = (edge_points, [target.linecolor or target.color] * len(edge_points), segments)
-    _set_smooth_faces(target, drawing, positions, triangles, normals)
-    return drawing
-
-
-def _indexed_vertex_normals(positions: NDArray[np.float64], triangles: NDArray[np.intp]) -> NDArray[np.float64]:
-    corners = positions[triangles]
-    edges = np.roll(corners, -1, axis=1) - corners
-    face_normals = np.cross(edges[:, 0], -edges[:, 2])
-    areas = np.linalg.norm(face_normals, axis=1)
-    normals = np.zeros_like(positions)
-    # Corner angles keep a large triangle from dominating a shared normal.
-    valid = areas > 0
-    edges, areas = edges[valid], areas[valid]
-    corner_dots = -np.einsum("ijk,ijk->ij", edges, np.roll(edges, 1, axis=1))
-    angles = np.arctan2(areas[:, None], corner_dots)
-    unit_faces = face_normals[valid] / areas[:, None]
-    contributions = angles[:, :, None] * unit_faces[:, None, :]
-    np.add.at(normals, triangles[valid].ravel(), contributions.reshape(-1, 3))
-    lengths = np.linalg.norm(normals, axis=1, keepdims=True)
-    np.divide(normals, lengths, out=normals, where=lengths > 0)
-    return normals
 
 
 def _polygonal_surface_drawing(

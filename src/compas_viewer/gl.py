@@ -150,7 +150,7 @@ def update_index_buffer(data: IndexBufferData, buffer: int) -> None:
     GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, 0)
 
 
-def make_texture_buffer(data: NDArray[floating], internal_format: int = GL.GL_RGBA32F) -> int:
+def make_texture_buffer(data: NDArray[floating], internal_format: int = GL.GL_RGBA32F) -> tuple[int, int]:
     """Make a texture buffer from the given data.
 
     Parameters
@@ -162,8 +162,9 @@ def make_texture_buffer(data: NDArray[floating], internal_format: int = GL.GL_RG
 
     Returns
     -------
-    int
-        The texture ID. Release it with `delete_texture_buffer()`.
+    tuple[int, int]
+        The texture and its backing buffer IDs. Release both with
+        `delete_texture_buffer()`.
 
     """
     buffer = _make_buffer(GL.GL_TEXTURE_BUFFER, data.nbytes, data, GL.GL_STATIC_DRAW)
@@ -177,41 +178,33 @@ def make_texture_buffer(data: NDArray[floating], internal_format: int = GL.GL_RG
             GL.glDeleteTextures(1, [texture])
         GL.glDeleteBuffers(1, [buffer])
         raise
-    return texture
+    return texture, buffer
 
 
-def delete_texture_buffer(texture: int) -> None:
-    """Delete a texture created by `make_texture_buffer()` and its backing buffer."""
-    previous = int(GL.glGetIntegerv(GL.GL_TEXTURE_BINDING_BUFFER))
-    GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
-    try:
-        buffer = int(GL.glGetTexLevelParameteriv(GL.GL_TEXTURE_BUFFER, 0, GL.GL_TEXTURE_BUFFER_DATA_STORE_BINDING))
-    finally:
-        if previous != texture:
-            GL.glBindTexture(GL.GL_TEXTURE_BUFFER, previous)
+def delete_texture_buffer(texture: int, buffer: int) -> None:
+    """Delete the texture and buffer IDs returned by `make_texture_buffer()`."""
     GL.glDeleteTextures(1, [texture])
-    if buffer:
-        GL.glDeleteBuffers(1, [buffer])
+    GL.glDeleteBuffers(1, [buffer])
 
 
-def update_texture_buffer(data: NDArray[floating], texture: int, offset: int = 0) -> None:
+def update_texture_buffer(data: NDArray[floating], buffer: int, offset: int = 0) -> None:
     """Update a texture buffer with new data.
 
     Parameters
     ----------
     data
         A numpy array of floats.
-    texture
-        The texture ID.
+    buffer
+        The backing buffer ID returned by `make_texture_buffer()`.
     offset
         Byte offset into the buffer where the update should start.
 
     """
-    GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
-    buffer = GL.glGetTexLevelParameteriv(GL.GL_TEXTURE_BUFFER, 0, GL.GL_TEXTURE_BUFFER_DATA_STORE_BINDING)
     GL.glBindBuffer(GL.GL_TEXTURE_BUFFER, buffer)
-    GL.glBufferSubData(GL.GL_TEXTURE_BUFFER, offset, data.nbytes, data)
-    GL.glBindBuffer(GL.GL_TEXTURE_BUFFER, 0)
+    try:
+        GL.glBufferSubData(GL.GL_TEXTURE_BUFFER, offset, data.nbytes, data)
+    finally:
+        GL.glBindBuffer(GL.GL_TEXTURE_BUFFER, 0)
 
 
 class OffscreenBufferContext:

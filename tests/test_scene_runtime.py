@@ -10,16 +10,20 @@ from compas.geometry import Sphere
 from compas.geometry import Translation
 from compas.scene import GeometryObject
 from compas.scene import DistanceDimension
+from compas.scene import Group
 from compas.scene import PointAnchor
+from compas.scene import Scene
 from compas.scene import SceneObject
 from compas.scene import ArrowAnnotation
 from compas.scene import TextAnnotation
 from compas_viewer import Viewer
+from compas_viewer._scene_document import SceneDocument
 from compas_viewer.commands import clear_scene
 from compas_viewer.commands import delete_selected
 from compas_viewer.components.annotationpanel import AnnotationPanel
 from compas_viewer.scene import Collection
 from compas_viewer.scene import ViewerScene
+from compas_viewer.scene._viewport_scene import _ViewportScene
 from compas_viewer.scene.annotationobject import ArrowAnnotationRenderObject
 from compas_viewer.scene.annotationobject import TextAnnotationRenderObject
 from compas_viewer.config import Config
@@ -77,6 +81,7 @@ def rebuild_renderer(*, running=True, create_buffers=None):
         buffer_manager=manager,
         _vao=17,
     )
+    renderer._populate_buffers = lambda *, initialize: Renderer._populate_buffers(renderer, initialize=initialize)
     return renderer, render_object, events
 
 
@@ -165,16 +170,23 @@ def test_standalone_viewer_scenes_keep_picking_state_local():
     assert set(second.instance_colors.values()) == {second_object}
 
 
-def test_collection_expands_with_explicit_presentation_and_group_transform():
-    scene = ViewerScene()
+@pytest.mark.parametrize("scene_type", [ViewerScene, _ViewportScene])
+def test_collection_expands_with_explicit_presentation_and_group_transform(scene_type):
+    scene = scene_type()
+    parent = scene.add_group("Assembly")
     mesh = Mesh.from_vertices_and_faces([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]])
-    collection = Collection([Sphere(1.0), mesh])
+    sphere = Sphere(1.0)
+    collection = Collection([sphere, mesh])
     transformation = Translation.from_vector([2, 3, 4])
 
     group = scene.add(
         collection,
+        parent=parent,
         name="Parts",
         show=False,
+        show_points=True,
+        show_lines=True,
+        show_faces=False,
         pointcolor=Color.red(),
         linecolor=Color.green(),
         facecolor=Color.blue(),
@@ -189,7 +201,12 @@ def test_collection_expands_with_explicit_presentation_and_group_transform():
     )
     shape_object, mesh_object = group.children
 
+    assert isinstance(group, Group)
     assert group.name == "Parts"
+    assert group.parent is parent
+    assert group.item is None
+    assert shape_object.item is sphere
+    assert mesh_object.item is mesh
     assert group.transformation == transformation
     assert group.opacity == 0.5
     assert not group.show
@@ -200,13 +217,45 @@ def test_collection_expands_with_explicit_presentation_and_group_transform():
     assert shape_object.linecolor == Color.green()
     assert shape_object.surfacecolor == Color.blue()
     assert shape_object.pointsize == 7 and shape_object.linewidth == 3
+    assert shape_object.show_points and shape_object.show_lines and not shape_object.show_surfaces
     assert not shape_object.show
     assert mesh_object.vertexcolor[0] == Color.red()
     assert mesh_object.edgecolor[(0, 1)] == Color.green()
     assert mesh_object.facecolor[0] == Color.blue()
     assert mesh_object.vertexsize == 7 and mesh_object.edgewidth == 3
     assert mesh_object.hide_coplanaredges and mesh_object.use_vertexcolors
+    assert mesh_object.show_vertices and mesh_object.show_edges and not mesh_object.show_faces
     assert not mesh_object.show
+
+
+def test_viewport_collection_reopens_as_a_core_group(tmp_path):
+    scene = _ViewportScene()
+    sphere = Sphere(1.0)
+    group = scene.add(Collection([sphere, sphere], name="Spheres"))
+    assert set(scene.item_store) == {sphere.guid}
+    document = SceneDocument(scene)
+    document.save(tmp_path / "Parts.scene")
+
+    reopened = SceneDocument.open(document.path).draft
+    assert type(reopened) is Scene
+    group = reopened.object(group.guid)
+    assert isinstance(group, Group) and group.name == "Spheres"
+    assert group.children[0].guid != group.children[1].guid
+    assert group.children[0].item is group.children[1].item is reopened.item(sphere.guid)
+    assert set(reopened.item_store) == {sphere.guid}
+
+
+def test_failed_viewport_collection_add_preserves_existing_objects_and_bindings():
+    scene = _ViewportScene()
+    existing = scene.add(Sphere(1.0))
+    new = Sphere(2.0)
+    conflicting = existing.item.copy(copy_guid=True)
+
+    with pytest.raises(ValueError, match="already bound"):
+        scene.add(Collection([new, conflicting]))
+
+    assert scene.root.children == (existing,)
+    assert dict(scene.item_store) == {existing.item.guid: existing.item}
 
 
 def test_prepare_clears_old_runtime_before_replacement(monkeypatch):
@@ -214,7 +263,7 @@ def test_prepare_clears_old_runtime_before_replacement(monkeypatch):
     sceneobject = scene.add_annotation(TextAnnotation("A", [0, 0, 0]))
     render_object = scene.annotation_render_object(sceneobject)
     clear = Mock()
-    monkeypatch.setattr(TextAnnotationRenderObject, "clear", clear)
+    monkeypatch.setattr(TextAnnotationRenderObject, "clear", lambda self: clear(self))
 
     scene.prepare()
 

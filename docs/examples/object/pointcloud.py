@@ -4,7 +4,7 @@ from compas.colors import Color
 from compas.geometry import Pointcloud
 from compas_viewer import Viewer
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 rng = Random(42)
 points = [[rng.uniform(0, 10), rng.uniform(0, 10), rng.uniform(0, 10)] for _ in range(1000)]
 pointcloud = Pointcloud(points)

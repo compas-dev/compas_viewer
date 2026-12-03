@@ -1,5 +1,3 @@
-from collections.abc import Callable
-
 from PySide6.QtCore import QTimer
 
 from compas.colors import Color
@@ -15,7 +13,7 @@ config.camera.target = [2, 2, 0]
 config.camera.position = [2, 10, 5]
 config.ui.sidedock.show = True
 
-viewer = Viewer(config=config)
+viewer = Viewer(config=config, _standalone_viewport=True)
 
 for x in range(5):
     for y in range(5):
@@ -25,23 +23,20 @@ for x in range(5):
         )
 
 
-def camera_control(target: object, attribute: str) -> Callable[[Component, float], None]:
-    def update(_component: Component, value: float) -> None:
-        setattr(target, attribute, value)
-        viewer.renderer.update()
-
-    return update
+def update_viewport(_component: Component, _value: float) -> None:
+    viewer.ui.viewport.drawing_widget.update()
 
 
-for title, vector in (("Position", viewer.renderer.camera.position), ("Target", viewer.renderer.camera.target)):
+for title, vector in (("Position", viewer.camera.position), ("Target", viewer.camera.target)):
     for axis in ("x", "y", "z"):
         viewer.ui.sidedock.add(
             Slider(
-                value=getattr(vector, axis),
+                vector,
+                axis,
                 title=f"{title} {axis.upper()}",
                 min_val=-10,
                 max_val=10,
-                action=camera_control(vector, axis),
+                action=update_viewport,
             )
         )
 

@@ -115,7 +115,7 @@ def _run_native(report_path: Path) -> None:
         panel = viewer.ui.sidebar.object_setting
         for visible, expected_pick in ((False, None), (True, opened_arc)):
             viewer.state.selection.replace((opened_arc,))
-            show = next(child.checkbox for child in panel.children if getattr(child, "label", None) is not None and child.label.text() == "Show")
+            show = next(child.checkbox for child in panel.children if getattr(child, "label", None) is not None and child.label.text() == "Visible")
             show.setChecked(visible)
             click(sample, expected_pick)
 

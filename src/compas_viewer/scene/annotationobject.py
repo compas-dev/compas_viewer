@@ -1,5 +1,6 @@
 """Transient render helpers for backend-neutral scene annotations."""
 
+from collections.abc import Callable
 from math import ceil
 from typing import Any
 from typing import cast
@@ -41,6 +42,7 @@ class WorldAnnotationRenderObject:
     def __init__(self, annotation: SceneAnnotation, runtime: Any) -> None:
         self.annotation_entry = annotation
         self.runtime = runtime
+        self._selection_contains: Callable[[SceneAnnotation], bool] | None = None
         self._bounding_box: list[list[float]] | None = None
         self._bounding_box_center: Point | None = None
         self._inited = False
@@ -68,6 +70,8 @@ class WorldAnnotationRenderObject:
     @property
     def is_selected(self) -> bool:
         """Whether the durable annotation entry is selected."""
+        if self._selection_contains is not None:
+            return self._selection_contains(self.annotation_entry)
         try:
             viewer = self.viewer
             return viewer is not None and self.annotation_entry in viewer.state.annotation_selection

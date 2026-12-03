@@ -1,17 +1,24 @@
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 from compas.data import json_dump
 from compas.data import json_load
+from compas.datastructures import Graph
 from compas.datastructures import Mesh
+from compas.geometry import Point
 from compas.geometry import Translation
 from compas.scene import ComponentAnchor
 from compas.scene import DistanceDimension
 from compas.scene import PointAnchor
 from compas.scene import Scene
+from compas_viewer import Viewer
+from compas_viewer._scene_document import SceneDocument
+from compas_viewer._scene_document import create_scene_document
 from compas_viewer._scene_document import list_scene_revisions
+from compas_viewer._scene_document import open_scene_document
 from compas_viewer._scene_document import read_scene_document
 from compas_viewer._scene_document import read_scene_revision
 from compas_viewer._scene_document import restore_previous_scene_document
@@ -21,6 +28,256 @@ from compas_viewer._scene_document import save_scene_document
 
 def mesh(length: float) -> Mesh:
     return Mesh.from_vertices_and_faces([(0, 0, 0), (length, 0, 0), (0, 1, 0)], [(0, 1, 2)])
+
+
+def test_scene_document_revisions_are_available_before_save_and_stay_separate_from_saves(tmp_path: Path) -> None:
+    draft = Scene()
+    document = SceneDocument(draft)
+    point = Point(1, 0, 0)
+    first = draft.add(point, name="First")
+    second = draft.add(point, name="Second")
+
+    assert document.path is None and document.draft is draft
+    assert document.revisions == ("base",)
+    point.x = 2
+    first.transformation = Translation.from_vector([3, 0, 0])
+    revision = document.add_revision()
+    point.x = 4
+    assert not list(tmp_path.iterdir())
+
+    baseline, _ = document.open_revision("base")
+    assert baseline.guid == draft.guid
+    assert baseline.object(first.guid).item.x == 1
+    at_revision, _ = document.open_revision(revision)
+    assert at_revision is not draft
+    copied_point = at_revision.object(first.guid).item
+    assert copied_point is at_revision.object(second.guid).item and copied_point.guid == point.guid
+    assert copied_point.x == 2 and at_revision.object(first.guid).worldtransformation.translation_vector.x == 3
+    copied_point.x = 99
+    assert point.x == 4 and document.open_revision(revision)[0].item(point.guid).x == 2
+
+    document.save(tmp_path / "Scene.scene")
+    path = tmp_path / "Scene.scene" / "scene.json"
+    assert document.path == path
+    assert SceneDocument.open(path).revisions == (revision, "base")
+    new_item = Point(8, 0, 0)
+    added = draft.add(new_item)
+    point.x = 5
+    document.save()
+
+    reopened = SceneDocument.open(path)
+    assert reopened.revisions == document.revisions == (revision, "base")
+    assert reopened.draft.object(added.guid).item.guid == new_item.guid
+    assert reopened.draft.object(first.guid).item.x == 5
+    assert reopened.open_revision(revision)[0].object(first.guid).item.x == 2
+    assert reopened.open_revision("base")[0].object(first.guid).item.x == 1
+
+
+def test_scene_document_preserves_legacy_history_and_reads_hidden_items_from_the_open_revision(tmp_path: Path) -> None:
+    scene = Scene()
+    point = Point(1, 0, 0)
+    hidden = scene.add(point, show=False)
+    visible = scene.add(Point(0, 0, 0))
+    path = create_scene_document(tmp_path / "Legacy.scene", scene)
+    point.x = 2
+    save_scene_document(path, scene)
+    previous, base = list_scene_revisions(path)
+
+    with patch("compas_viewer._scene_document.json_load", wraps=json_load) as load:
+        document = SceneDocument.open(path)
+    assert document.revisions == (previous, base)
+    assert [call.args[0].name for call in load.call_args_list] == ["scene.json", f"{visible.item.guid}.json"]
+    assert point.guid not in document.draft.item_store
+    explicit = document.add_revision()
+    (_, previous_reader) = document.open_revision(previous)
+    (_, base_reader) = document.open_revision(base)
+    assert previous_reader(point.guid, hidden.guid).x == 2
+    assert base_reader(point.guid, hidden.guid).x == 1
+    assert document.item_reader is not None
+    current = document.item_reader(point.guid, hidden.guid)
+    document.draft.bind(current)
+    current.x = 4
+    document.save()
+
+    reopened = SceneDocument.open(path)
+    assert reopened.revisions == (explicit, previous, base)
+    historical, snapshot_reader = reopened.open_revision(explicit)
+    assert point.guid not in historical.item_store
+    assert snapshot_reader(point.guid, hidden.guid).x == 2
+    assert reopened.item_reader is not None and reopened.item_reader(point.guid, hidden.guid).x == 4
+    assert reopened.open_revision(previous)[1](point.guid, hidden.guid).x == 2
+    assert reopened.open_revision(base)[1](point.guid, hidden.guid).x == 1
+
+
+def test_scene_document_failed_save_keeps_saved_draft_and_history_and_can_retry(tmp_path: Path) -> None:
+    draft = Scene()
+    point = Point(1, 0, 0)
+    draft.add(point)
+    document = SceneDocument(draft)
+    document.save(tmp_path / "Scene.scene")
+    assert document.path is not None
+    point.x = 2
+    revision = document.add_revision()
+    point.x = 3
+
+    with patch.object(Path, "replace", side_effect=OSError("could not publish")), pytest.raises(OSError, match="could not publish"):
+        document.save()
+
+    reopened = SceneDocument.open(document.path)
+    assert reopened.revisions == ("base",)
+    assert reopened.draft.item(point.guid).x == 1
+    assert document.revisions == (revision, "base") and document.draft.item(point.guid).x == 3
+    document.save()
+    reopened = SceneDocument.open(document.path)
+    assert reopened.revisions == (revision, "base")
+    assert reopened.draft.item(point.guid).x == 3
+    assert reopened.open_revision(revision)[0].item(point.guid).x == 2
+
+
+def test_scene_document_save_detects_a_newer_on_disk_draft(tmp_path: Path) -> None:
+    scene = Scene()
+    point = Point(1, 0, 0)
+    scene.add(point)
+    document = SceneDocument(scene)
+    document.save(tmp_path / "Scene.scene")
+    assert document.path is not None
+    stale = SceneDocument.open(document.path)
+    point.x = 2
+    revision = document.add_revision()
+    document.save()
+
+    stale.draft.item(point.guid).x = 3
+    with pytest.raises(ValueError, match="changed on disk"):
+        stale.save()
+
+    assert stale.revisions == ("base",) and stale.draft.item(point.guid).x == 3
+    reopened = SceneDocument.open(document.path)
+    assert reopened.revisions == (revision, "base") and reopened.draft.item(point.guid).x == 2
+
+
+def test_scene_document_snapshots_live_graphs_with_opaque_node_keys() -> None:
+    graph = Graph()
+    opaque = object()
+    graph.add_node(opaque, x=1, y=0, z=0)
+    graph.add_node("stable", x=2, y=0, z=0)
+    graph.add_edge(opaque, "stable")
+    scene = Scene()
+    first = scene.add(graph)
+    second = scene.add(graph)
+    document = SceneDocument(scene)
+    document.ensure_baseline()
+    graph.node_attribute(opaque, "x", 3)
+
+    baseline, _ = document.open_revision("base")
+    captured = baseline.object(first.guid).item
+    assert isinstance(captured, Graph) and captured.guid == graph.guid
+    assert captured is baseline.object(second.guid).item
+    ((copied_key, end_key),) = captured.edges()
+    assert end_key == "stable" and captured.node_coordinates(copied_key) == [1, 0, 0]
+    assert graph.node_coordinates(opaque) == [3, 0, 0]
+    captured.node_attribute(copied_key, "x", 9)
+    pristine = document.open_revision("base")[0].item(graph.guid)
+    ((pristine_key, _),) = pristine.edges()
+    assert pristine.node_coordinates(pristine_key) == [1, 0, 0]
+
+
+def test_scene_document_brep_snapshot_uses_late_unit_declaration_on_save(tmp_path: Path) -> None:
+    from compas.geometry import Box
+    from compas.geometry import Brep
+    from compas.geometry import brep_json_context
+
+    pytest.importorskip("compas_occ")
+    pytest.importorskip("OCC")
+    scene = Scene()
+    solid = Brep.from_box(Box(2))
+    scene.add(solid)
+    document = SceneDocument(scene)
+    document.ensure_baseline()
+    solid.transform(Translation.from_vector([2, 0, 0]))
+    solid.units = "mm"
+    revision = document.add_revision()
+    solid.transform(Translation.from_vector([2, 0, 0]))
+    document.save(tmp_path / "Brep.scene")
+
+    assert document.open_revision("base")[0].item(solid.guid).units is None
+    assert document.path is not None
+    with brep_json_context(backend="occ"):
+        reopened = SceneDocument.open(document.path)
+        base = reopened.open_revision("base")[0].item(solid.guid)
+        earlier = reopened.open_revision(revision)[0].item(solid.guid)
+    assert base.units == "mm" and base.centroid.x == pytest.approx(0)
+    assert earlier.units == "mm" and earlier.centroid.x == pytest.approx(2)
+    assert reopened.draft.item(solid.guid).units == "mm" and reopened.draft.item(solid.guid).centroid.x == pytest.approx(4)
+
+
+def test_scene_document_brep_snapshot_respects_explicit_serialization_context(tmp_path: Path) -> None:
+    from compas.geometry import Box
+    from compas.geometry import Brep
+    from compas.geometry import brep_json_context
+
+    pytest.importorskip("compas_occ")
+    pytest.importorskip("OCC")
+    scene = Scene()
+    solid = Brep.from_box(Box(2))
+    scene.add(solid)
+    document = SceneDocument(scene)
+    with brep_json_context(backend="occ", units="mm"):
+        document.save(tmp_path / "Brep.scene")
+        assert document.path is not None
+        reopened = SceneDocument.open(document.path)
+        assert reopened.open_revision("base")[0].item(solid.guid).units == "mm"
+    assert solid.units is None
+    assert document.open_revision("base")[0].item(solid.guid).units is None
+
+
+def test_create_scene_document_publishes_a_reopenable_base_revision(tmp_path: Path) -> None:
+    scene = Scene()
+    data = mesh(1.0)
+    first = scene.add(data)
+    second = scene.add(data, transformation=Translation.from_vector([2, 0, 0]))
+    entry = scene.add_annotation(DistanceDimension(PointAnchor([0, 0, 0]), ComponentAnchor(first.guid, "vertex", 1), unit="m"))
+    document = tmp_path / "New.scene"
+
+    path = create_scene_document(document, scene)
+
+    assert path == document / "scene.json"
+    assert list_scene_revisions(path) == ("base",)
+    assert set(file.name for file in (document / "data").iterdir()) == {f"{data.guid}.json", f"{entry.item_guid}.json"}
+    assert not json_load(path).item_store
+    restored = read_scene_document(path)
+    assert restored.guid == scene.guid
+    assert restored.object(first.guid).item is restored.object(second.guid).item
+    restored_dimension = restored.annotation(entry.guid).item
+    assert isinstance(restored_dimension, DistanceDimension) and restored_dimension.distance(restored) == pytest.approx(1)
+
+    restored.object(second.guid).transformation = Translation.from_vector([4, 0, 0])
+    save_scene_document(path, restored)
+    assert read_scene_document(path).object(second.guid).worldtransformation.translation_vector.x == pytest.approx(4)
+    assert read_scene_document(path, previous=True).object(second.guid).worldtransformation.translation_vector.x == pytest.approx(2)
+
+    with pytest.raises(FileExistsError):
+        create_scene_document(document, Scene())
+
+    assert read_scene_document(path).guid == scene.guid
+
+
+def test_create_scene_document_rolls_back_a_failed_publication(tmp_path: Path, monkeypatch) -> None:
+    scene = Scene()
+    scene.add(mesh(1.0))
+    destination = tmp_path / "New.scene"
+    rename = Path.rename
+
+    def fail_descriptor(source: Path, target: Path) -> Path:
+        if target == destination / "scene.json":
+            assert (destination / "data").is_dir()
+            assert not target.exists()
+            raise OSError("could not publish")
+        return rename(source, target)
+
+    monkeypatch.setattr(Path, "rename", fail_descriptor)
+    with pytest.raises(OSError, match="could not publish"):
+        create_scene_document(destination, scene)
+    assert not list(tmp_path.iterdir())
 
 
 def test_scene_document_reads_each_needed_item_once(tmp_path: Path) -> None:
@@ -50,6 +307,33 @@ def test_scene_document_reads_each_needed_item_once(tmp_path: Path) -> None:
     assert isinstance(restored_dimension, DistanceDimension)
     assert restored_dimension.distance(loaded) == pytest.approx(2.0)
     assert [call.args[0] for call in load.call_args_list] == [scene_path, *(data_dir / f"{item.guid}.json" for item in (visible, dimension, measured))]
+
+
+def test_binding_hidden_object_reads_the_open_revision(tmp_path: Path) -> None:
+    scene = Scene()
+    point = Point(1.0, 2.0, 3.0)
+    first = scene.add(point, show=False, show_points=True)
+    second = scene.add(point, show=False, show_points=True)
+    path = create_scene_document(tmp_path / "Hidden.scene", scene)
+
+    with patch("compas_viewer._scene_document.json_load", wraps=json_load) as load:
+        loaded, read_item = open_scene_document(path)
+    load.assert_called_once_with(path)
+    assert not loaded.item_store
+
+    point.x = 4.0
+    save_scene_document(path, scene)
+
+    viewer = object.__new__(Viewer)
+    viewer._scene_display = SimpleNamespace(scene=loaded)
+    viewer._scene_document = SimpleNamespace(item_reader=read_item)
+    first_loaded = loaded.object(first.guid)
+    second_loaded = loaded.object(second.guid)
+    assert viewer._bind_document_object_item(first_loaded)
+    assert not viewer._bind_document_object_item(second_loaded)
+    assert first_loaded.item is second_loaded.item
+    assert first_loaded.item.guid == point.guid and first_loaded.item.x == 1.0
+    assert not first_loaded.show and not second_loaded.show
 
 
 @pytest.mark.parametrize("damage", ["missing", "malformed", "wrong-guid"])

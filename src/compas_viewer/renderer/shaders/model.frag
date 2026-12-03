@@ -18,6 +18,9 @@ uniform float opacity;
 uniform bool is_lighted;
 uniform bool orthographic_light;
 uniform vec3 selection_color;
+uniform vec3 selection_contrast;
+uniform bool use_selection_color_directly;
+uniform bool use_selection_contrast;
 uniform int element_type;
 uniform bool is_instance;
 uniform bool is_grid;
@@ -56,19 +59,22 @@ void main() {
 
     // Handle selection highlighting
     if (is_selected > 0.5) {
-        color = selection_color * (element_type == 0 ? 0.9 : 
-                                 element_type == 1 ? 0.8 : 
-                                 1.0);
+        float scale = element_type == 0 ? 0.9 : element_type == 1 ? 0.8 : 1.0;
+        bool contrast = use_selection_contrast && show_faces > 0.5 && element_type != 2;
+        vec3 highlight = contrast ? selection_contrast : selection_color;
+        color = use_selection_color_directly ? highlight : selection_color * scale;
         alpha = max(alpha, 0.5);
     }
 
-    // Draw circular points
+#ifdef ROUND_POINT_MARKERS
+    // Draw circular points.
     if (element_type == 0 || element_type == 3) {
         vec2 center = gl_PointCoord - vec2(0.5);
         if (length(center) > 0.5) {
             discard;
         }
     }
+#endif
 
     // Apply lighting if needed
     if (is_lighted && element_type == 2 && !is_grid && is_arrowhead == 0) {

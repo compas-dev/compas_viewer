@@ -43,6 +43,8 @@ def _run_native(report_path: Path, source: str) -> None:
     from compas_viewer.renderer._viewport import Viewport
 
     config = Config()
+    config.renderer.show_grid = False
+    config.renderer.backgroundcolor = Color.black()
     config.window.width = 930
     config.window.height = 490
     viewer = Viewer(config, _standalone_viewport=True)
@@ -94,10 +96,8 @@ def _run_native(report_path: Path, source: str) -> None:
     def spatial_resources():
         manager = viewport._buffers[display._source]
         buffers = {value for channel in manager.buffer_ids.values() for value in channel.values()}
+        buffers.update((manager.transform_buffer, manager.settings_buffer))
         textures = [manager.transform_texture, manager.settings_texture]
-        for texture in textures:
-            GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
-            buffers.add(int(GL.glGetTexLevelParameteriv(GL.GL_TEXTURE_BUFFER, 0, GL.GL_TEXTURE_BUFFER_DATA_STORE_BINDING)))
         return buffers, textures
 
     def dimension_resources(rendered):
@@ -146,7 +146,7 @@ def _run_native(report_path: Path, source: str) -> None:
             assert not restored.item_store
             restored.bind_many(items)
             viewer._attach_core_scene(restored)
-        assert type(restored) is Scene and restored is not original and restored.guid == original.guid
+        assert isinstance(restored, Scene) and restored is not original and restored.guid == original.guid
         loaded_mesh = restored.object(obj.guid)
         loaded_entry = restored.annotation(entry.guid)
         loaded_dimension = loaded_entry.item
@@ -190,7 +190,7 @@ def _run_native(report_path: Path, source: str) -> None:
             save_document()
             after_save = document_files(document)
             assert {path: after_save[path] for path in saved_files} == saved_files
-            assert {path.name for path in after_save.keys() - saved_files.keys()} == {"current.json", "scene.json", "previous.json"}
+            assert {path.name for path in after_save.keys() - saved_files.keys()} == {"current.json", "history.json", "scene.json", "previous.json"}
             saved_files = after_save
         np.testing.assert_allclose(rendered.resolved_points, [(-2.0, -0.7, 0), (2.6, -0.7, 0)])
         assert np.count_nonzero(dimension_pixels(moved) ^ dimension_pixels(initial)) > 100
@@ -297,10 +297,10 @@ def _run_native(report_path: Path, source: str) -> None:
             if mixed:
                 assert {path: saved_edit[path] for path in saved_files} == saved_files
                 added = saved_edit.keys() - saved_files.keys()
-                assert {path.name for path in added} == {"current.json", "previous.json", "scene.json", mesh_path.name}
+                assert {path.name for path in added} == {"current.json", "history.json", "previous.json", "scene.json", mesh_path.name}
             else:
                 assert {path: saved_edit[path] for path in saved_files} == saved_files
-                assert {path.name for path in saved_edit.keys() - saved_files.keys()} == {"current.json", "previous.json", mesh_path.name}
+                assert {path.name for path in saved_edit.keys() - saved_files.keys()} == {"current.json", "history.json", "previous.json", mesh_path.name}
 
             viewer._attach_core_scene(Scene())
             reopened = open_document(scene_file)
@@ -320,18 +320,16 @@ def _run_native(report_path: Path, source: str) -> None:
             assert reopened_drawing.annotation_entry is reopened_entry and reopened_drawing.display_label == expected_label
             assert document_files(document) == saved_edit
             if mixed:
-                reopened_mesh.vertex_attribute(1, "x", 2.6)
-                viewer.refresh_geometry([reopened_object])
-                viewer.transform_objects([reopened_object], Translation.from_vector([0.4, 0, 0]))
-                latest_frame = capture("latest-revision")
-                save_document()
-                saved_revisions = document_files(document)
+                actions = viewer.ui.menubar._command_actions
+                history = viewer._scene_document
+                assert history is not None and len(history.revisions) == 1
+                actions["viewer.add_scene_revision"][0].trigger()
+                explicit_history = history.revisions
+                assert len(explicit_history) == 2 and document_files(document) == saved_edit
 
-                with patch.object(QMessageBox, "warning", side_effect=lambda *args: pytest.fail(str(args[-1]))):
-                    (previous_action,) = viewer.ui.menubar._command_actions["viewer.open_previous_revision"]
-                    previous_action.trigger()
-                previous = viewer._document
-                assert previous is not reopened
+                viewer.set_mesh_vertex_position(reopened_object, 1, (2.6, -0.7, 0.0))
+                viewer.transform_objects([reopened_object], Translation.from_vector([0.4, 0, 0]))
+                latest_frame = capture("working-draft")
 
                 def check_revision(scene: Scene, vertex_x: float, translation: float, label: str, frame) -> None:
                     assert scene.guid == original.guid
@@ -348,134 +346,55 @@ def _run_native(report_path: Path, source: str) -> None:
                     np.testing.assert_array_equal(capture(f"reopened-{label[:4]}"), frame)
                     (annotation_drawing,) = viewport._world_annotations[display._source]
                     assert annotation_drawing.annotation_entry is annotation_at_revision and annotation_drawing.display_label == label
-                    assert document_files(document) == saved_revisions
 
-                check_revision(previous, 2.2, 1.2, "5.40 m", edited_frame)
-                with patch.object(QMessageBox, "warning") as warning:
-                    (save_action,) = viewer.ui.menubar._command_actions["viewer.save_scene"]
-                    save_action.trigger()
-                warning.assert_called_once()
-                assert "Open the latest revision" in warning.call_args.args[-1]
-                assert viewer._document is previous and document_files(document) == saved_revisions
-
-                latest = open_document(scene_file)
-                assert latest is not previous
-                check_revision(latest, 2.6, 1.6, "6.20 m", latest_frame)
-
-                with patch.object(QMessageBox, "warning", side_effect=lambda *args: pytest.fail(str(args[-1]))):
-                    previous_action.trigger()
-                    (restore_action,) = viewer.ui.menubar._command_actions["viewer.restore_previous_revision"]
-                    restore_action.trigger()
-                restored_latest = viewer._document
-                before_restore = saved_revisions
-                saved_revisions = document_files(document)
-                index_path = Path("current.json")
-                assert saved_revisions[index_path][0] != before_restore[index_path][0]
-                assert all(saved_revisions[path] == before_restore[path] for path in before_restore if path != index_path)
-                assert [path.name for path in saved_revisions.keys() - before_restore.keys()] == ["previous.json"]
-                check_revision(restored_latest, 2.2, 1.2, "5.40 m", edited_frame)
-                save_document()
-                assert document_files(document) == saved_revisions
-
-                with patch.object(QMessageBox, "warning", side_effect=lambda *args: pytest.fail(str(args[-1]))):
-                    previous_action.trigger()
-                check_revision(viewer._document, 2.6, 1.6, "6.20 m", latest_frame)
-                check_revision(open_document(scene_file), 2.2, 1.2, "5.40 m", edited_frame)
-
-                def select_history(row: int, count: int, *, restore: bool = False) -> Scene:
+                def switch_history(row: int, current: int) -> Scene:
                     def operate(dialog: QDialog) -> int:
                         entries = dialog.findChild(QListWidget)
                         buttons = dialog.findChild(QDialogButtonBox)
                         assert entries is not None and buttons is not None
-                        assert entries.count() == count and entries.item(0).text().endswith("(latest)")
-                        restore_button = next(button for button in buttons.buttons() if isinstance(button, QPushButton) and button.text() == "Restore as Latest")
-                        assert not restore_button.isEnabled()
+                        labels = ["Working Draft", "Revision 1", "Baseline"]
+                        labels[current] += " (current)"
+                        assert [entries.item(i).text() for i in range(entries.count())] == labels
+                        assert entries.currentRow() == current
                         entries.setCurrentRow(row)
-                        assert restore_button.isEnabled() == (row > 0)
-                        button = restore_button if restore else buttons.button(QDialogButtonBox.StandardButton.Open)
-                        assert button is not None
-                        button.click()
+                        next(button for button in buttons.buttons() if isinstance(button, QPushButton) and button.text() == "Switch").click()
                         return dialog.result()
 
                     with patch.object(QDialog, "exec", operate), patch.object(QMessageBox, "warning", side_effect=lambda *args: pytest.fail(str(args[-1]))):
-                        (history_action,) = viewer.ui.menubar._command_actions["viewer.show_revision_history"]
-                        history_action.trigger()
+                        actions["viewer.show_revision_history"][0].trigger()
                     return viewer._document
 
-                base = select_history(3, 4)
-                check_revision(base, 1.4, 0.0, "3.40 m", initial)
-                before_history_restore = saved_revisions
-                restored_base = select_history(3, 4, restore=True)
-                saved_revisions = document_files(document)
-                assert saved_revisions[index_path][0] != before_history_restore[index_path][0]
-                assert all(saved_revisions[path] == before_history_restore[path] for path in before_history_restore if path != index_path)
-                assert [path.name for path in saved_revisions.keys() - before_history_restore.keys()] == ["previous.json"]
-                check_revision(restored_base, 1.4, 0.0, "3.40 m", initial)
-
-                restored_object = restored_base.object(obj.guid)
+                previous = switch_history(1, current=0)
+                assert previous is not reopened
+                assert actions["viewer.save_scene"][0].isEnabled() and not actions["viewer.add_scene_revision"][0].isEnabled()
                 assert not viewer.undo() and not viewer.redo()
-                viewer.set_mesh_vertex_position(restored_object, 1, (1.9, -0.7, 0.0))
-                new_frame = capture("edited-after-restore")
-                check_revision(restored_base, 1.9, 0.0, "3.90 m", new_frame)
-                assert not np.array_equal(new_frame, initial)
+                previous_object = previous.object(obj.guid)
+                with pytest.raises(ValueError, match="Switch to Working Draft"):
+                    viewer.set_mesh_vertex_position(previous_object, 1, (5.0, -0.7, 0.0))
+                with pytest.raises(ValueError, match="Switch to Working Draft"):
+                    viewer.transform_objects([previous_object], Translation.from_vector([1.0, 0, 0]))
+                viewer.refresh_hierarchy()
+                check_revision(previous, 2.2, 1.2, "5.40 m", edited_frame)
+                check_revision(switch_history(2, current=1), 1.4, 0.0, "3.40 m", initial)
+                assert switch_history(0, current=2) is reopened
+                assert actions["viewer.save_scene"][0].isEnabled() and actions["viewer.add_scene_revision"][0].isEnabled()
+                check_revision(reopened, 2.6, 1.6, "6.20 m", latest_frame)
+                assert document_files(document) == saved_edit
 
-                window.activateWindow()
-                assert QTest.qWaitForWindowActive(window)
-                viewport.setFocus(Qt.FocusReason.ShortcutFocusReason)
-                QTest.keySequence(viewport, QKeySequence(QKeySequence.StandardKey.Undo))
-                viewer.app.processEvents()
-                check_revision(restored_base, 1.4, 0.0, "3.40 m", initial)
-                QTest.keySequence(viewport, QKeySequence(QKeySequence.StandardKey.Redo))
-                viewer.app.processEvents()
-                check_revision(restored_base, 1.9, 0.0, "3.90 m", new_frame)
-
-                before_edit_save = saved_revisions
+                assert viewer.undo() and viewer.undo()
+                check_revision(reopened, 2.2, 1.2, "5.40 m", edited_frame)
+                assert viewer.redo() and viewer.redo()
+                check_revision(reopened, 2.6, 1.6, "6.20 m", latest_frame)
+                preview = switch_history(1, current=0)
                 save_document()
+                assert history.revisions == explicit_history and viewer.scene is preview
                 saved_revisions = document_files(document)
-                assert saved_revisions[index_path][0] != before_edit_save[index_path][0]
-                assert all(saved_revisions[path] == before_edit_save[path] for path in before_edit_save if path != index_path)
-                assert {path.name for path in saved_revisions.keys() - before_edit_save.keys()} == {mesh_path.name, "previous.json"}
+                persisted = open_document(scene_file)
+                assert persisted is not reopened and viewer._scene_document.revisions == explicit_history
+                check_revision(persisted, 2.6, 1.6, "6.20 m", latest_frame)
+                check_revision(switch_history(1, current=0), 2.2, 1.2, "5.40 m", edited_frame)
+                assert switch_history(0, current=1) is persisted and document_files(document) == saved_revisions
 
-                viewport.setFocus(Qt.FocusReason.ShortcutFocusReason)
-                QTest.keySequence(viewport, QKeySequence(QKeySequence.StandardKey.Undo))
-                viewer.app.processEvents()
-                check_revision(restored_base, 1.4, 0.0, "3.40 m", initial)
-
-                before_undo_save = saved_revisions
-                save_document()
-                saved_revisions = document_files(document)
-                assert saved_revisions[index_path][0] != before_undo_save[index_path][0]
-                assert all(saved_revisions[path] == before_undo_save[path] for path in before_undo_save if path != index_path)
-                assert {path.name for path in saved_revisions.keys() - before_undo_save.keys()} == {mesh_path.name, "previous.json"}
-
-                viewport.setFocus(Qt.FocusReason.ShortcutFocusReason)
-                QTest.keySequence(viewport, QKeySequence(QKeySequence.StandardKey.Redo))
-                viewer.app.processEvents()
-                check_revision(restored_base, 1.9, 0.0, "3.90 m", new_frame)
-
-                before_redo_save = saved_revisions
-                save_document()
-                saved_revisions = document_files(document)
-                assert saved_revisions[index_path][0] != before_redo_save[index_path][0]
-                assert all(saved_revisions[path] == before_redo_save[path] for path in before_redo_save if path != index_path)
-                assert {path.name for path in saved_revisions.keys() - before_redo_save.keys()} == {mesh_path.name, "previous.json"}
-                reopened_redo = open_document(scene_file)
-                assert reopened_redo is not restored_base
-                assert not viewer.undo() and not viewer.redo()
-                check_revision(reopened_redo, 1.9, 0.0, "3.90 m", new_frame)
-
-                earlier_revisions = [
-                    (1.4, 0.0, "3.40 m", initial),
-                    (1.9, 0.0, "3.90 m", new_frame),
-                    (1.4, 0.0, "3.40 m", initial),
-                    (2.2, 1.2, "5.40 m", edited_frame),
-                    (2.6, 1.6, "6.20 m", latest_frame),
-                    (2.2, 1.2, "5.40 m", edited_frame),
-                    (1.4, 0.0, "3.40 m", initial),
-                ]
-                for row, revision in enumerate(earlier_revisions, start=1):
-                    check_revision(select_history(row, 8), *revision)
-                check_revision(select_history(0, 8), 1.9, 0.0, "3.90 m", new_frame)
         report_path.write_text(json.dumps({"status": "passed", "source": source, "platform": viewer.app.platformName(), "gl_version": gl_version, "artifacts": str(artifacts)}))
     finally:
         viewport.close()

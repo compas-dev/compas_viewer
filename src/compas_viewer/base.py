@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from compas_viewer.scene import ViewerScene
+    from compas.scene import Scene
     from compas_viewer.viewer import Viewer
 
 
@@ -16,6 +16,6 @@ class Base:
         return Viewer()
 
     @property
-    def scene(self) -> "ViewerScene":
+    def scene(self) -> "Scene":
         """The scene owned by the shared viewer."""
         return self.viewer.scene

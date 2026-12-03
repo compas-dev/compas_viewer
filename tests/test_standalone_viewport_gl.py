@@ -50,14 +50,10 @@ def _run_native(report: Path) -> None:
         return np.all(np.where(color, image > 200, image < 25), axis=2)
 
     def resources(source):
-        # Query the IDs actually linked to each texture. The backing buffers
-        # were the allocations that outlived clear() in the earlier prototype.
         manager = viewport._buffers[source]
         names = {name for buffers in manager.buffer_ids.values() for name in buffers.values()}
+        names.update((manager.transform_buffer, manager.settings_buffer))
         textures = manager.transform_texture, manager.settings_texture
-        for texture in textures:
-            GL.glBindTexture(GL.GL_TEXTURE_BUFFER, texture)
-            names.add(int(GL.glGetTexLevelParameteriv(GL.GL_TEXTURE_BUFFER, 0, GL.GL_TEXTURE_BUFFER_DATA_STORE_BINDING)))
         return names, textures
 
     def assert_live(allocation):

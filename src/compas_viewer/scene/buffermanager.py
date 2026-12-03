@@ -27,6 +27,9 @@ type IntArray = NDArray[np.int32]
 type SettingsRow = list[float | bool]
 type ObjectSettings = list[SettingsRow]
 type _IndexRange = tuple[str, int, int]
+type _FaceRanges = tuple[tuple[_IndexRange, ...], _IndexRange]
+
+_FACE_CHANNELS = ("_backfaces_data", "_frontfaces_data")
 
 
 class BufferManager:
@@ -35,7 +38,8 @@ class BufferManager:
     def __init__(self, *, _dynamic_face_opacity: bool = False, _line_point_priority: bool = False) -> None:
         self._dynamic_face_opacity = _dynamic_face_opacity
         self._line_point_priority = _line_point_priority
-        self._face_ranges: dict[str, list[tuple[int, _IndexRange, _IndexRange]]] = {}
+        self._face_ranges: dict[int, dict[str, _FaceRanges]] = {}
+        self._face_centers: dict[int, FloatArray] = {}
         # Shader buffer data
         self.positions: dict[str, FloatArray] = {}
         self.colors: dict[str, FloatArray] = {}
@@ -66,7 +70,6 @@ class BufferManager:
                 self.elements[buffer_type + "_transparent"] = np.array([], dtype=np.int32)
                 if self._dynamic_face_opacity:
                     self.elements[buffer_type + "_all"] = np.array([], dtype=np.int32)
-                    self._face_ranges[buffer_type] = []
             self.object_indices[buffer_type] = np.array([], dtype=np.float32)
             self.buffer_ids[buffer_type] = {}
 
@@ -190,19 +193,18 @@ class BufferManager:
             transparent_elements = np.array(transparent_element_indices, dtype=np.int32)
             opaque_elements += start_idx
             transparent_elements += start_idx
-            if all_face_indices:
-                transparent_key = buffer_type + "_transparent"
-                transparent_range = ("elements_transparent", len(self.elements[transparent_key]), transparent_elements.size)
-                if opaque_elements.size and transparent_elements.size:
+            transparent_key = buffer_type + "_transparent"
+            if opaque_elements.size or transparent_elements.size:
+                transparent_range: _IndexRange = ("elements_transparent", len(self.elements[transparent_key]), transparent_elements.size)
+                opaque_range: _IndexRange = ("elements", len(self.elements[buffer_type]), opaque_elements.size)
+                if self._dynamic_face_opacity and opaque_elements.size and transparent_elements.size:
                     all_elements = np.asarray(all_face_indices, dtype=np.int32) + start_idx
                     all_key = buffer_type + "_all"
-                    all_range = ("elements_all", len(self.elements[all_key]), all_elements.size)
+                    all_ranges: tuple[_IndexRange, ...] = (("elements_all", len(self.elements[all_key]), all_elements.size),)
                     self.elements[all_key] = np.append(self.elements[all_key], all_elements)
-                elif opaque_elements.size:
-                    all_range = ("elements", len(self.elements[buffer_type]), opaque_elements.size)
                 else:
-                    all_range = transparent_range
-                self._face_ranges[buffer_type].append((object_index, all_range, transparent_range))
+                    all_ranges = tuple(item for item in (transparent_range, opaque_range) if item[2])
+                self._face_ranges.setdefault(object_index, {})[buffer_type] = (all_ranges, transparent_range)
 
             self.elements[buffer_type] = np.append(self.elements[buffer_type], opaque_elements)
             self.elements[buffer_type + "_transparent"] = np.append(self.elements[buffer_type + "_transparent"], transparent_elements)
@@ -273,7 +275,7 @@ class BufferManager:
         else:
             # Create a dummy transform matrix for empty scenes
             transforms_array = np.identity(4, dtype=np.float32).flatten().reshape(1, -1)
-        self.transform_texture = make_texture_buffer(transforms_array)
+        self.transform_texture, self.transform_buffer = make_texture_buffer(transforms_array)
 
         if len(self.settings) > 0:
             settings_array = np.array(self.settings, dtype=np.float32)
@@ -282,7 +284,7 @@ class BufferManager:
             # Format: [show, show_points, show_lines, show_faces], [r, g, b, is_selected], [parent_index, opacity, pointsize, linewidth]
             dummy_settings = [[[False, False, False, False], [0.0, 0.0, 0.0, False], [-1.0, 1.0, 1.0, 1.0]]]
             settings_array = np.array(dummy_settings, dtype=np.float32)
-        self.settings_texture = make_texture_buffer(settings_array)
+        self.settings_texture, self.settings_buffer = make_texture_buffer(settings_array)
 
         for buffer_type in self.positions:
             if len(self.positions[buffer_type]):
@@ -354,7 +356,7 @@ class BufferManager:
         points = self.buffer_ids["_points_data"]
         if "measurement_elements" not in points:
             return
-        shader.bind()
+        self._bind_model_shader(shader)
         shader.uniform1i("element_type", 3)
         shader.uniform1i("measurement_faces_visible", faces_visible)
         shader.bind_attribute("position", points["positions"])
@@ -385,6 +387,8 @@ class BufferManager:
             finally:
                 if point_ends is not None:
                     line_shader.disable_attribute("point_end")
+                for attribute in ("object_index", "color", "position"):
+                    line_shader.disable_attribute(attribute)
         line_shader.release()
         GL.glEnable(GL.GL_CULL_FACE)
 
@@ -394,49 +398,68 @@ class BufferManager:
         for attribute in ("position", "color", "object_index"):
             shader.enable_attribute(attribute)
 
-    def _draw_transparent_faces(self, shader: "Shader", is_lighted: bool, is_ghosted: bool) -> None:
-        translucent_objects = self._dynamic_face_opacity and any(row[0][0] and row[0][3] and row[2][1] < 1.0 for row in self.settings)
-        face_types = [
-            face_type
-            for face_type in ("_frontfaces_data", "_backfaces_data")
-            if self.elements[face_type + "_transparent"].size or ((is_ghosted or translucent_objects) and self.elements[face_type].size)
-        ]
-        if not face_types:
+    def _draw_transparent_faces(self, shader: "Shader", is_lighted: bool, is_ghosted: bool, viewworld: NDArray[np.floating] | None = None) -> None:
+        if not is_ghosted and not any(self.elements[channel + "_transparent"].size for channel in _FACE_CHANNELS):
+            if not (self._dynamic_face_opacity and any(show[0] and show[3] and appearance[1] < 1.0 for show, _, appearance in self.settings)):
+                return
+        draw_order = []
+        for index, channels in self._face_ranges.items():
+            visibility, _, appearance = self.settings[index]
+            if not visibility[0] or not visibility[3]:
+                continue
+            use_all = is_ghosted or (self._dynamic_face_opacity and appearance[1] < 1.0)
+            ranges = []
+            for channel in _FACE_CHANNELS:
+                if channel in channels:
+                    all_ranges, transparent_range = channels[channel]
+                    selected = all_ranges if use_all else (transparent_range,)
+                    ranges.extend((channel, key, start, count) for key, start, count in selected if count)
+            if ranges:
+                depth = self._face_depth(index, viewworld) if viewworld is not None else 0.0
+                draw_order.append((depth, ranges))
+        if not draw_order:
             return
 
         self._bind_model_shader(shader)
         shader.uniform1i("is_lighted", is_lighted)
         shader.uniform1i("element_type", 2)
+        if self._dynamic_face_opacity:
+            shader.uniform1i("opaque_face_pass", False)
         depth_mask = bool(GL.glGetBooleanv(GL.GL_DEPTH_WRITEMASK))
         GL.glDepthMask(GL.GL_FALSE)
         try:
-            for face_type in face_types:
-                buffers = self.buffer_ids[face_type]
-                with self._face_attributes(shader, buffers, lighted=is_lighted):
-                    if self._dynamic_face_opacity:
-                        shader.uniform1i("opaque_face_pass", False)
-                    if translucent_objects and not is_ghosted:
-                        self._draw_translucent_objects(face_type, buffers)
-                        continue
-                    shader.draw_triangles(elements=buffers["elements_transparent"], n=len(self.elements[face_type + "_transparent"]))
-                    if is_ghosted:
-                        shader.draw_triangles(elements=buffers["elements"], n=len(self.elements[face_type]))
+            # Camera-space Z decreases with distance. Blend both channels of
+            # each occurrence together, with its back faces first.
+            for _, ranges in sorted(draw_order, key=lambda entry: entry[0]):
+                for channel, key, start, count in ranges:
+                    buffers = self.buffer_ids[channel]
+                    with self._face_attributes(shader, buffers, lighted=is_lighted):
+                        GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, buffers[key])
+                        GL.glDrawElements(GL.GL_TRIANGLES, count, GL.GL_UNSIGNED_INT, c_void_p(start * np.dtype(np.int32).itemsize))
         finally:
             GL.glDepthMask(depth_mask)
 
-    def _draw_translucent_objects(self, face_type: str, buffers: dict[str, int]) -> None:
-        # Preserve the original face order when the effective transparent
-        # indices come from a mix of object opacity and vertex colors.
-        for index, all_range, transparent_range in self._face_ranges[face_type]:
-            visibility, _, appearance = self.settings[index]
-            if not visibility[0] or not visibility[3]:
-                continue
-            buffer, start, count = all_range if appearance[1] < 1.0 else transparent_range
-            if count:
-                GL.glBindBuffer(GL.GL_ELEMENT_ARRAY_BUFFER, buffers[buffer])
-                GL.glDrawElements(GL.GL_TRIANGLES, count, GL.GL_UNSIGNED_INT, c_void_p(start * np.dtype(np.int32).itemsize))
+    def _face_depth(self, index: int, viewworld: NDArray[np.floating]) -> float:
+        if (center := self._face_centers.get(index)) is None:
+            bounds = []
+            for channel in self._face_ranges[index]:
+                start, stop = np.searchsorted(self.object_indices[channel], (index, index + 1))
+                vertices = self.positions[channel].reshape(-1, 3)[start:stop]
+                bounds.append((vertices.min(axis=0), vertices.max(axis=0)))
+            low = np.min([minimum for minimum, _ in bounds], axis=0)
+            high = np.max([maximum for _, maximum in bounds], axis=0)
+            center = np.ones(4, dtype=np.float32)
+            center[:3] = (low + high) / 2
+            self._face_centers[index] = center
 
-    def draw(self, shader: "Shader", line_shader: "Shader", rendermode: str, is_instance: bool = False) -> None:
+        # Use the same transform chain as the model shader. Opt-in drawings
+        # already carry their world transform and have no buffered parent.
+        while index >= 0:
+            center = self.transforms[index].reshape(4, 4) @ center
+            index = int(self.settings[index][2][0])
+        return float(viewworld[2] @ center)
+
+    def draw(self, shader: "Shader", line_shader: "Shader", rendermode: str, is_instance: bool = False, *, viewworld: NDArray[np.floating] | None = None) -> None:
         """Draw all objects using the combined buffers.
 
         Parameters
@@ -449,18 +472,24 @@ class BufferManager:
             Active renderer display mode.
         is_instance
             Draw unique instance colors for selection.
+        viewworld
+            World-to-camera transform for ordering translucent faces.
 
         """
         self._draw_opaque(shader, line_shader, rendermode, is_instance=is_instance)
         if not is_instance and rendermode != "wireframe":
-            self._draw_transparent_faces(shader, rendermode == "lighted", rendermode == "ghosted")
+            self._draw_transparent_faces(shader, rendermode == "lighted", rendermode == "ghosted", viewworld)
 
-    def _draw_opaque(self, shader: "Shader", line_shader: "Shader", rendermode: str, *, is_instance: bool) -> None:
+    def _draw_opaque(self, shader: "Shader", line_shader: "Shader", rendermode: str, *, is_instance: bool, point_shader: "Shader | None" = None) -> None:
         if not any(self.buffer_ids[buffer_type] for buffer_type in ("_points_data", "_frontfaces_data", "_backfaces_data", "_lines_data")):
             return
 
         self._bind_model_shader(shader)
         self._draw_faces(shader, is_instance, rendermode == "lighted", rendermode == "ghosted", rendermode == "wireframe")
+        if point_shader is not None and self.buffer_ids["_points_data"]:
+            shader.release()
+            shader = point_shader
+            self._bind_model_shader(shader)
         self._draw_points(shader)
         shader.release()
         self._draw_lines(line_shader)
@@ -480,10 +509,11 @@ class BufferManager:
                 self.elements[buffer_type + "_transparent"] = np.array([], dtype=np.int32)
                 if self._dynamic_face_opacity:
                     self.elements[buffer_type + "_all"] = np.array([], dtype=np.int32)
-                    self._face_ranges[buffer_type].clear()
             self.object_indices[buffer_type] = np.array([], dtype=np.float32)
 
         self.objects = {}
+        self._face_ranges.clear()
+        self._face_centers.clear()
         self.measurement_point_elements = np.array([], dtype=np.int32)
         self.transforms = []
         self.settings = []
@@ -496,11 +526,11 @@ class BufferManager:
                 buffers.clear()
 
         if hasattr(self, "transform_texture"):
-            delete_texture_buffer(self.transform_texture)
-            del self.transform_texture
+            delete_texture_buffer(self.transform_texture, self.transform_buffer)
+            del self.transform_texture, self.transform_buffer
         if hasattr(self, "settings_texture"):
-            delete_texture_buffer(self.settings_texture)
-            del self.settings_texture
+            delete_texture_buffer(self.settings_texture, self.settings_buffer)
+            del self.settings_texture, self.settings_buffer
 
     def update_object_transform(self, obj: Any) -> None:
         """Update the transformation matrix for a single object.
@@ -521,12 +551,15 @@ class BufferManager:
             matrix = np.identity(4, dtype=np.float32).flatten()
         self.transforms[index] = matrix
         byte_offset = index * (4 * 16)
-        update_texture_buffer(matrix, self.transform_texture, offset=byte_offset)
+        update_texture_buffer(matrix, self.transform_buffer, offset=byte_offset)
 
     def update_positions(self, obj: Any, channel: str, rows: NDArray[np.intp], position: tuple[float, float, float]) -> None:
         """Write one changed mesh vertex to its buffer rows."""
+        index = self.objects[obj]
+        if channel in _FACE_CHANNELS:
+            self._face_centers.pop(index, None)
         # Combined channels append each object's rows in object-index order.
-        start = int(np.searchsorted(self.object_indices[channel], self.objects[obj]))
+        start = int(np.searchsorted(self.object_indices[channel], index))
         buffer = self.buffer_ids[channel]["positions"]
         for row in rows:
             offset = (start + int(row)) * 3
@@ -546,6 +579,7 @@ class BufferManager:
             return
 
         index = self.objects[obj]
+        self._face_centers.pop(index, None)
 
         # Update each buffer type that the object has
         data_types = ["_points_data", "_lines_data", "_frontfaces_data", "_backfaces_data"]
@@ -581,6 +615,9 @@ class BufferManager:
                         break
 
                 # Update the position buffer
+                if data_type in _FACE_CHANNELS:
+                    start = start_idx * 3
+                    self.positions[data_type][start : start + pos_array.size] = pos_array
                 pos_byte_offset = start_idx * 3 * 4  # 3 floats per vertex * 4 bytes per float
                 update_vertex_buffer(pos_array, self.buffer_ids[data_type]["positions"], offset=pos_byte_offset)
 
@@ -635,4 +672,4 @@ class BufferManager:
         index = self.objects[obj]
         self.settings[index] = obj_settings
         byte_offset = index * 4 * 12  # 3 rows * 4 floats per row * 4 bytes per float
-        update_texture_buffer(np.array(obj_settings, dtype=np.float32), self.settings_texture, offset=byte_offset)
+        update_texture_buffer(np.array(obj_settings, dtype=np.float32), self.settings_buffer, offset=byte_offset)

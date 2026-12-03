@@ -4,24 +4,21 @@ from compas.geometry import Box
 from compas.geometry import Frame
 from compas.geometry import Line
 from compas_viewer import Viewer
-from compas_viewer.scene import Collection
 
 rng = Random(42)
 
-viewer = Viewer()
+viewer = Viewer(_standalone_viewport=True)
 
-boxes = []
+box_group = viewer.scene.add_group("Boxes")
 for i in range(5):
     for j in range(5):
         box = Box(0.5, 0.5, 0.5, Frame([i, j, 0], [1, 0, 0], [0, 1, 0]))
-        boxes.append(box)
+        viewer.scene.add(box, parent=box_group)
 
-viewer.scene.add(Collection(boxes), name="Boxes")
-
-lines = []
+line_group = viewer.scene.add_group("Lines")
 for _ in range(50):
-    lines.append(Line([rng.random() * 5, rng.random() * 5, rng.random() * 5], [rng.random() * 5, rng.random() * 5, rng.random() * 5]))
-
-viewer.scene.add(Collection(lines), name="Lines")
+    start = [rng.random() * 5 for _ in range(3)]
+    end = [rng.random() * 5 for _ in range(3)]
+    viewer.scene.add(Line(start, end), parent=line_group)
 
 viewer.show()

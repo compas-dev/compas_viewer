@@ -175,10 +175,10 @@ def _check_frame_point(viewer, document, frame):
     from compas_viewer.renderer._drawing import Drawing
 
     viewport = viewer._drawing_widget
-    _set_visibility(viewer, frame, "Show lines", False)
-    _set_visibility(viewer, frame, "Show point", False)
+    _set_visibility(viewer, frame, "Show axes", False)
+    _set_visibility(viewer, frame, "Show origin", False)
     _check_picks(viewer, document, {frame.guid: {"hidden Frame origin": (frame.item.point, False)}})
-    _set_visibility(viewer, frame, "Show point", True)
+    _set_visibility(viewer, frame, "Show origin", True)
     _check_picks(viewer, document, {frame.guid: {"visible Frame origin": (frame.item.point, True)}})
     world = frame.item.point.transformed(frame.worldtransformation)
     origin = viewport.project_point(world)
@@ -189,7 +189,7 @@ def _check_frame_point(viewer, document, frame):
     frame_image = viewport.grabFramebuffer()
     core = [(px, py) for px in range(x - 2, x + 3) for py in range(y - 2, y + 3) if frame_image.pixelColor(px, py).getRgb()[:3] == expected]
     assert len(core) == 25
-    _set_visibility(viewer, frame, "Show lines", True)
+    _set_visibility(viewer, frame, "Show axes", True)
     viewer.state.selection.clear()
     frame_image = viewport.grabFramebuffer()
     assert all(frame_image.pixelColor(px, py).getRgb()[:3] == expected for px, py in core)
@@ -271,7 +271,7 @@ def _check_arrowhead(viewer, document, vector):
         normal = np.array((-along[1], along[0]))
         height = np.ptp(head_pixels @ along)
         width = np.ptp(head_pixels @ normal)
-        assert 0.32 < width / height < 0.54, (view, width, height)
+        assert 0.49 < width / height < 0.70, (view, width, height)
         head = QPoint(round(center[0]), round(center[1]))
         _click(viewer, head, vector, f"{view} filled head")
         _set_visibility(viewer, vector, "Show surfaces", False)

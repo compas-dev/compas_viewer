@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* The opt-in viewport starts each Scene with a working document and revision
+  history. Add Revision captures a snapshot before or after the first save.
+  Switching revisions preserves the working draft, and Save Scene writes the
+  draft and recorded history without creating a visible revision.
+* The opt-in viewport refreshes drawings and the Scene tree after live
+  additions or removals in working scenes. Working scenes accept existing
+  Viewer presentation options, and `viewer.renderer` exposes the active
+  widget for camera, display modes, and repainting.
+
 * Added a read-only **Data** sidebar domain for the active scene's referenced
   items. It deduplicates shared GUIDs, retains unresolved references, reports
   referrers and binding status, and provides modal public-parameter or lazy
@@ -276,6 +285,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Fixed macOS composition for the opt-in viewport in an existing Qt
+  application. Viewer reuses an active host event loop and releases its
+  OpenGL resources and settings dialog when closed.
+* Kept the backing buffer ID for OpenGL texture updates and cleanup. The
+  opt-in viewport compiles separate face and point programs so triangle
+  draws and captures work on the Parallels Windows OpenGL driver.
 * Prevented native crashes when typing a new shape or surface resolution by
   retaining the emitting Object Settings control through its Qt callback and
   committing U/V text edits once before rebuilding OpenGL topology buffers.

@@ -9,6 +9,7 @@ from PySide6.QtCore import QPoint
 
 from compas.colors import Color
 from compas.geometry import Point
+from compas.scene import Scene
 
 from compas_viewer.commands import camera_settings
 from compas_viewer.commands import show_viewer_settings
@@ -306,6 +307,26 @@ def test_show_all_restores_visibility_after_isolation():
     assert group.show
     assert red_mesh.show
     assert blue_point.show
+
+
+def test_core_show_all_preserves_visibility_when_a_hidden_item_is_unbound(monkeypatch):
+    scene = Scene()
+    visible = scene.add(Point(1, 0, 0), show_points=True)
+    hidden = scene.add_reference(uuid4(), name="Unbound", show=False)
+    warning = Mock()
+    monkeypatch.setattr("compas_viewer.commands.QMessageBox.warning", warning)
+    viewer = SimpleNamespace(
+        scene=scene,
+        _scene_display=object(),
+        ui=SimpleNamespace(window=SimpleNamespace(widget=None)),
+        refresh_appearance=lambda: hidden.item,
+    )
+
+    show_all(viewer)
+
+    assert visible.show and not hidden.show
+    warning.assert_called_once()
+    assert str(hidden.item_guid) in warning.call_args.args[2]
 
 
 def test_zoom_commands_frame_selected_and_visible_extents():

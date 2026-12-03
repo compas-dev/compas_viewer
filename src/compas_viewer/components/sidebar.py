@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 from typing import Literal
+from typing import Protocol
 from typing import cast
 
 from PySide6.QtCore import Qt
@@ -9,9 +10,11 @@ from PySide6.QtWidgets import QComboBox
 from PySide6.QtWidgets import QLabel
 from PySide6.QtWidgets import QLineEdit
 from PySide6.QtWidgets import QPlainTextEdit
+from PySide6.QtWidgets import QPushButton
 from PySide6.QtWidgets import QSplitter
 from PySide6.QtWidgets import QTabWidget
 from PySide6.QtWidgets import QTextEdit
+from PySide6.QtWidgets import QTreeWidget
 from PySide6.QtWidgets import QVBoxLayout
 from PySide6.QtWidgets import QWidget
 
@@ -32,6 +35,13 @@ type SidebarTab = Literal["Scene", "Annotations", "Data"]
 type DeletionDomain = Literal["spatial", "annotations"]
 
 
+class _SceneForm(Protocol):
+    @property
+    def widget(self) -> QWidget: ...
+
+    def update(self, refresh: bool = False) -> None: ...
+
+
 class SideBarRight(Component):
     """Display the Scene, Data, and Annotations content domains.
 
@@ -42,6 +52,7 @@ class SideBarRight(Component):
     """
 
     TABS: tuple[SidebarTab, ...] = ("Scene", "Data", "Annotations")
+    _sceneform: _SceneForm
 
     def __init__(self, viewport: "ViewPort") -> None:
         """Construct the closed content domains and consume sidebar definitions."""
@@ -59,6 +70,15 @@ class SideBarRight(Component):
             self._page_layouts[name] = layout
             self.widget.addTab(page, name)
         self.load_items()
+        self._return_to_draft_buttons: list[QPushButton] = []
+        if getattr(self.viewer, "_scene_document", None) is not None:
+            for name in ("Scene", "Annotations"):
+                button = QPushButton("Return to Working Draft")
+                button.setToolTip("This revision is read-only. Return to the draft to make edits.")
+                button.clicked.connect(lambda: self.viewer.commands["viewer.return_to_working_draft"]())
+                button.hide()
+                self._page_layouts[name].insertWidget(0, button)
+                self._return_to_draft_buttons.append(button)
         self.widget.currentChanged.connect(self._on_tab_changed)
         self.set_current_tab("Scene")
 
@@ -66,6 +86,22 @@ class SideBarRight(Component):
     def items(self) -> list[UIItem]:
         """list[UIItem]: Setup-time definitions consumed by this sidebar."""
         return self.viewer.sidebar_items
+
+    @property
+    def sceneform(self) -> _SceneForm:
+        """The Scene hierarchy or a replacement navigation component."""
+        return self._sceneform
+
+    @sceneform.setter
+    def sceneform(self, form: _SceneForm) -> None:
+        self._sceneform = form
+        self._match_data_rows()
+
+    def _match_data_rows(self) -> None:
+        if hasattr(self, "data_panel") and hasattr(self, "sceneform"):
+            widget = self.sceneform.widget
+            tree = widget if isinstance(widget, QTreeWidget) else widget.findChild(QTreeWidget)
+            self.data_panel.table._match_scene_rows(tree)
 
     def load_items(self) -> None:
         """Populate the three content domains from setup-time definitions.
@@ -92,6 +128,8 @@ class SideBarRight(Component):
             elif itemtype == "DatastructureAttributes":
                 self.datastructure_attributes = DatastructureAttributes()
 
+        self._match_data_rows()
+
         self._compose_scene_page()
         self._compose_annotations_page()
         self._compose_data_page()
@@ -113,6 +151,13 @@ class SideBarRight(Component):
         if tab not in self.TABS:
             raise ValueError(f"Unsupported sidebar tab: {tab!r}.")
         self.widget.setCurrentIndex(self.TABS.index(tab))
+
+    def _set_revision_read_only(self, read_only: bool) -> None:
+        for button in self._return_to_draft_buttons:
+            button.setVisible(read_only)
+        for name in ("object_setting", "annotation_panel", "datastructure_attributes"):
+            if (component := getattr(self, name, None)) is not None:
+                component.widget.setEnabled(not read_only)
 
     @property
     def current_tab(self) -> SidebarTab:

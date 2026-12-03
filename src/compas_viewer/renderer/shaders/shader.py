@@ -10,16 +10,18 @@ from OpenGL import GL
 class Shader:
     """The shader used by the OpenGL view."""
 
-    def __init__(self, name: str = "mesh") -> None:
+    def __init__(self, name: str = "mesh", *, round_points: bool = True) -> None:
         """Compile and link a named shader program.
 
         Parameters
         ----------
         name
             Stem of the shader source filenames.
+        round_points
+            Include circular marker masking in the model shader.
 
         """
-        self.program = make_shader_program(name)
+        self.program = make_shader_program(name, round_points=round_points)
         self.locations: dict[str, int] = {}
 
     def uniform4x4(self, name: str, value: ArrayLike) -> None:
@@ -386,13 +388,15 @@ class Shader:
         GL.glPolygonMode(GL.GL_FRONT_AND_BACK, GL.GL_FILL)  # Reset polygon mode
 
 
-def make_shader_program(name: str) -> int:
+def make_shader_program(name: str, *, round_points: bool = True) -> int:
     """Make a shader program.
 
     Parameters
     ----------
     name
         The name of the shader.
+    round_points
+        Include circular marker masking in the model shader.
 
     Returns
     -------
@@ -407,7 +411,11 @@ def make_shader_program(name: str) -> int:
 
     vertex = compile_vertex_shader(vsource.read_text(encoding="utf-8"))
 
-    fragment = compile_fragment_shader(fsource.read_text(encoding="utf-8"))
+    fragment_source = fsource.read_text(encoding="utf-8")
+    if name == "model" and round_points:
+        version, _, source = fragment_source.partition("\n")
+        fragment_source = f"{version}\n#define ROUND_POINT_MARKERS\n{source}"
+    fragment = compile_fragment_shader(fragment_source)
 
     geometry = None
     if gsource.exists():

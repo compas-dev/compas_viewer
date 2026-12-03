@@ -6,6 +6,38 @@ from pathlib import Path
 import pytest
 
 
+def test_shared_brep_drawings_use_the_settings_of_each_occurrence():
+    pytest.importorskip("compas_occ")
+    pytest.importorskip("OCC.Core.BRep")
+
+    from compas.colors import Color
+    from compas.geometry import Translation
+    from compas_viewer.renderer._drawing import scene_drawings
+
+    scene, _, _, first, _ = _fixture()
+    second = scene.add(
+        first.item,
+        transformation=Translation.from_vector((0, 4, 0)),
+        surfacecolor=Color.red(),
+        linecolor=Color.blue(),
+        pointcolor=Color.green(),
+        show_surfaces=False,
+    )
+    drawings = scene_drawings(scene)
+    first_drawing = drawings[first.guid]
+    second_drawing = drawings[second.guid]
+
+    assert first.item is second.item
+    assert first_drawing.transformation == first.worldtransformation
+    assert second_drawing.transformation == second.worldtransformation
+    assert first_drawing.show_faces and not second_drawing.show_faces
+    for channel, color in (("_frontfaces_data", "surfacecolor"), ("_lines_data", "linecolor"), ("_points_data", "pointcolor")):
+        for occurrence, drawing in ((first, first_drawing), (second, second_drawing)):
+            data = getattr(drawing, channel)
+            assert data is not None and len(data[1])
+            assert all(value == getattr(occurrence, color) for value in data[1])
+
+
 def test_occ_brep_faces_and_topology_display_and_pick_in_the_native_viewport(tmp_path):
     pytest.importorskip("compas_occ")
     pytest.importorskip("OCC.Core.BRep")
