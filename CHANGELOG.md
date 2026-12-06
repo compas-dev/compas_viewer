@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   for point, edge, and triangle buffers and independent JSON serialization.
 * Added declarative persistent-state fields for viewer scene objects and
   explicit rebinding of separately serialized COMPAS data.
+* Added rendering of any parametric `Curve`, such as `LineCurve`, `Bezier`,
+  `Hyperbola` and `Parabola`; unbounded curves are sampled over `(-1.0, 1.0)`.
+* Added rendering of `PlanarRegion` geometry with holes.
 * Added multi-object selection, directional window selection, selection
   inversion, and selection by type, color, or name. Left-to-right windows
   require full containment, while right-to-left windows select intersections.

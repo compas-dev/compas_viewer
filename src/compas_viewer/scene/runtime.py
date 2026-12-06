@@ -18,11 +18,13 @@ def create_render_object(sceneobject: SceneObject, runtime: object) -> "ViewerSc
     from compas.datastructures import Mesh
     from compas.geometry import Brep
     from compas.geometry import Circle
+    from compas.geometry import Curve
     from compas.geometry import Ellipse
     from compas.geometry import Frame
     from compas.geometry import Line
     from compas.geometry import NurbsCurve
     from compas.geometry import NurbsSurface
+    from compas.geometry import PlanarRegion
     from compas.geometry import Plane
     from compas.geometry import Point
     from compas.geometry import Pointcloud
@@ -38,12 +40,14 @@ def create_render_object(sceneobject: SceneObject, runtime: object) -> "ViewerSc
     from .bufferobject import BufferGeometry
     from .bufferobject import BufferObject
     from .circleobject import CircleObject
+    from .curveobject import CurveObject
     from .ellipseobject import EllipseObject
     from .frameobject import FrameObject
     from .graphobject import GraphObject
     from .lineobject import LineObject
     from .meshobject import MeshObject
     from .nurbscurveobject import NurbsCurveObject
+    from .planarregionobject import PlanarRegionObject
     from .planeobject import PlaneObject
     from .pointcloudobject import PointcloudObject
     from .pointobject import PointObject
@@ -73,8 +77,10 @@ def create_render_object(sceneobject: SceneObject, runtime: object) -> "ViewerSc
         (Polygon, PolygonObject),
         (Polyhedron, PolyhedronObject),
         (PolygonalSurface, PolygonalSurfaceObject),
+        (PlanarRegion, PlanarRegionObject),
         (Brep, BRepObject),
         (NurbsCurve, NurbsCurveObject),
+        (Curve, CurveObject),
         (NurbsSurface, SurfaceObject),
         (Surface, SurfaceObject),
         (Shape, ShapeObject),
