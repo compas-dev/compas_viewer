@@ -20,7 +20,7 @@ __author__ = ["Li Chen"]
 __copyright__ = "COMPAS Association"
 __license__ = "MIT License"
 __email__ = "li.chen@arch.ethz.ch"
-__version__ = "2.0.2"
+__version__ = "3.0.0"
 
 
 HERE = Path(__file__).resolve().parent
