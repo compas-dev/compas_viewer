@@ -252,11 +252,28 @@ class ViewerScene(Scene):
         if hasattr(sidebar, "data_panel"):
             sidebar.data_panel.update()
 
-    def add_object(self, sceneobject: SceneObject, parent: SceneObject | SceneNode | None = None) -> SceneObject:
-        """Attach a stable object and refresh the referenced-data projection."""
+    def add_object(self, sceneobject: SceneObject, parent: SceneObject | SceneNode | None = None, *, index: int | None = None) -> SceneObject:
+        """Attach an existing scene object and refresh the referenced-data projection.
+
+        Parameters
+        ----------
+        sceneobject
+            Detached scene object to attach.
+        parent
+            Parent object or node. Defaults to the root group.
+        index
+            Position among the parent's children using `list.insert` semantics.
+            By default, append.
+
+        Returns
+        -------
+        SceneObject
+            The attached scene object.
+
+        """
         self._defer_data_refresh += 1
         try:
-            added = super().add_object(sceneobject, parent=parent)
+            added = super().add_object(sceneobject, parent=parent, index=index)
         finally:
             self._defer_data_refresh -= 1
         self._refresh_data_domain()

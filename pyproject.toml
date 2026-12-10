@@ -65,9 +65,6 @@ Changelog = "https://github.com/compas-dev/compas_viewer/blob/main/CHANGELOG.md"
 Issues = "https://github.com/compas-dev/compas_viewer/issues"
 Forum = "https://forum.compas-framework.org/"
 
-[tool.uv.sources]
-compas = { git = "https://github.com/compas-dev/compas.git", rev = "e36187e55b0c7b68899e6f73f39e97e4ad45857a" }
-
 [project.entry-points."compas.plugins"]
 compas_viewer = "compas_viewer.plugins"
 

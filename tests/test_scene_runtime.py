@@ -171,6 +171,17 @@ def test_standalone_viewer_scenes_keep_picking_state_local():
 
 
 @pytest.mark.parametrize("scene_type", [ViewerScene, _ViewportScene])
+def test_add_object_accepts_a_sibling_index(scene_type):
+    scene = scene_type()
+    parent = scene.add_group("Assembly")
+    existing = scene.add(Sphere(1.0), parent=parent)
+    inserted = SceneObject(item=Sphere(2.0))
+
+    assert scene.add_object(inserted, parent=parent, index=0) is inserted
+    assert parent.children == (inserted, existing)
+
+
+@pytest.mark.parametrize("scene_type", [ViewerScene, _ViewportScene])
 def test_collection_expands_with_explicit_presentation_and_group_transform(scene_type):
     scene = scene_type()
     parent = scene.add_group("Assembly")

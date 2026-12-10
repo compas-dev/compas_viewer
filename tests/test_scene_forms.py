@@ -86,7 +86,7 @@ def test_replacement_retains_position_and_removal_is_explicit(isolated_registry)
 
     attributes = scene_editable_attributes("Viewer", SceneObject())
 
-    assert list(attributes) == ["opacity", "extra"]
+    assert list(attributes) == ["opacity", "show", "color", "extra"]
     assert attributes["opacity"] is update
 
 
@@ -102,8 +102,8 @@ def test_contexts_resolve_independently(isolated_registry):
     register_scene_attribute_contribution("Viewer", SceneObject, "visibility", {"name": REMOVE_EDITABLE_ATTRIBUTE})
     register_scene_attribute_contribution("Browser", SceneObject, "visibility", {"opacity": REMOVE_EDITABLE_ATTRIBUTE})
 
-    assert list(scene_editable_attributes("Viewer", SceneObject())) == ["opacity"]
-    assert list(scene_editable_attributes("Browser", SceneObject())) == ["name"]
+    assert list(scene_editable_attributes("Viewer", SceneObject())) == ["opacity", "show", "color"]
+    assert list(scene_editable_attributes("Browser", SceneObject())) == ["name", "show", "color"]
 
 
 def test_read_only_default_assignment_is_omitted_but_callback_is_retained(isolated_registry):

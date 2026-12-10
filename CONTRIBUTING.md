@@ -11,7 +11,7 @@ In short, this is how that works.
 2. Install the locked development and documentation environment:
 
    ```bash
-   uv sync --frozen --group dev --group docs
+   uv sync --locked --group dev --group docs
    ```
 
 3. Run the same checks used by continuous integration:
@@ -40,6 +40,16 @@ available for convenience:
 For documentation setup, local preview, strict builds, examples, assets, and
 API-page conventions, see the
 [documentation build guide](docs/building-docs.md).
+
+## Releases
+
+Run **prepare release** on `main` in GitHub Actions and select the version bump.
+Review and merge the generated `release/vX.Y.Z` pull request. The **release**
+workflow verifies the wheel and source distribution before publishing to PyPI,
+creating the GitHub release, and deploying the versioned documentation.
+
+For PyPI Trusted Publishing, the `compas-viewer` project needs a publisher for
+`compas-dev/compas_viewer`, workflow `release.yml`, and environment `pypi`.
 
 ## Bug reports
 

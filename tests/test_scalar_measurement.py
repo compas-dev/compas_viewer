@@ -128,8 +128,8 @@ def test_polygon_area_and_optional_backend_brep_properties():
     assert measure_sceneobject_scalar(sceneobject(polygon), "area") == pytest.approx(2.0)
 
     polyhedron = Polyhedron.from_platonicsolid(6)
-    assert measure_sceneobject_scalar(sceneobject(polyhedron), "area") == pytest.approx(polyhedron.area())
-    assert measure_sceneobject_scalar(sceneobject(polyhedron), "volume") == pytest.approx(polyhedron.volume())
+    assert measure_sceneobject_scalar(sceneobject(polyhedron), "area") == pytest.approx(polyhedron.area)
+    assert measure_sceneobject_scalar(sceneobject(polyhedron), "volume") == pytest.approx(polyhedron.volume)
 
     pytest.importorskip("compas_occ")
     from compas_occ.brep import OCCBrep

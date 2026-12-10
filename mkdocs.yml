@@ -52,6 +52,8 @@ markdown_extensions:
 
 plugins:
   - search
+  - mike:
+      alias_type: redirect
   - mkdocstrings:
       default_handler: python
       handlers:
@@ -75,6 +77,10 @@ plugins:
             show_symbol_type_heading: true
             show_symbol_type_toc: true
             signature_crossrefs: true
+
+extra:
+  version:
+    provider: mike
 
 nav:
   - Home: index.md

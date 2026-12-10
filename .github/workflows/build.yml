@@ -2,15 +2,12 @@ name: build
 
 on:
   pull_request:
-    branches: [main, c3-upgrade]
+    branches: [main]
   push:
     branches: [main]
 
 permissions:
   contents: read
-
-env:
-  CORE_SCENE_SHA: e36187e55b0c7b68899e6f73f39e97e4ad45857a
 
 concurrency:
   group: build-${{ github.workflow }}-${{ github.ref }}
@@ -27,7 +24,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -36,13 +33,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libegl1 python3-opengl
-      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/setup-python@v2
         with:
           python-version: ${{ matrix.python }}
           dependency-groups: dev
-          extras: ""
-      - name: Install the reviewed COMPAS scene candidate
-        run: uv pip install --python .venv --reinstall "compas @ git+https://github.com/compas-dev/compas.git@${{ env.CORE_SCENE_SHA }}"
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync pyright
@@ -54,7 +48,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -62,45 +56,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libegl1 python3-opengl
-      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/setup-python@v2
         with:
           python-version: "3.12"
           dependency-groups: dev
-          extras: ""
-      - name: Build distributions outside the checkout
+      - name: Build and verify the wheel and sdist
         env:
-          VIEWER_CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          VIEWER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "${VIEWER_CANDIDATE_SHA}"
-          mkdir -p "${RUNNER_TEMP}/source" "${RUNNER_TEMP}/dist"
-          git archive HEAD | tar -xf - -C "${RUNNER_TEMP}/source"
-          uv build --out-dir "${RUNNER_TEMP}/dist" "${RUNNER_TEMP}/source"
+          test "$(git rev-parse HEAD)" = "${VIEWER_REVISION}"
+          bash .github/build_distributions.sh "${RUNNER_TEMP}/dist"
+          compas_version=$(uv run --no-sync python -c 'from importlib.metadata import version; print(version("compas"))')
           cd "${RUNNER_TEMP}/dist"
           sha256sum -- *.whl *.tar.gz > SHA256SUMS
-          printf 'Viewer %s\nCore %s\n' "${VIEWER_CANDIDATE_SHA}" "${CORE_SCENE_SHA}" > source-revisions.txt
-      - name: Verify and install the exact wheel and sdist
-        shell: bash
-        run: |
-          uv run --no-sync python .github/verify_distributions.py "${RUNNER_TEMP}/dist"
-          cd "${RUNNER_TEMP}/dist"
-          sha256sum --check SHA256SUMS
-          for artifact in "${RUNNER_TEMP}"/dist/*.whl "${RUNNER_TEMP}"/dist/*.tar.gz; do
-            echo "Checking $(basename "${artifact}")"
-            env_dir="${RUNNER_TEMP}/install-$(basename "${artifact}")"
-            uv venv --python "${GITHUB_WORKSPACE}/.venv/bin/python" "${env_dir}"
-            python="${env_dir}/bin/python"
-            uv pip install --python "${python}" \
-              "compas @ git+https://github.com/compas-dev/compas.git@${CORE_SCENE_SHA}"
-            uv pip install --python "${python}" --no-deps --no-cache "${artifact}"
-            "${python}" "${GITHUB_WORKSPACE}/.github/verify_plugin_discovery.py"
-            uv pip install --python "${python}" freetype-py Pillow PyOpenGL PySide6 pyright==1.1.414
-            uv pip check --python "${python}"
-            "${python}" -c "from compas_viewer import ANIMATION_PRESETS, AnimationPreset, CommandRegistry, Viewer, ViewerState"
-            "${python}" -m pyright --pythonpath "${python}" "${GITHUB_WORKSPACE}/tests/installed_typing_consumer.py"
-          done
-          sha256sum --check SHA256SUMS
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+          printf 'Viewer %s\nCOMPAS %s\n' "${VIEWER_REVISION}" "${compas_version}" > source-revisions.txt
+      - uses: actions/upload-artifact@v7.0.1
         with:
           name: viewer-python-distributions
           path: ${{ runner.temp }}/dist/

@@ -294,13 +294,18 @@ wheels = [
 [[package]]
 name = "compas"
 version = "3.0.0"
-source = { git = "https://github.com/compas-dev/compas.git?rev=e36187e55b0c7b68899e6f73f39e97e4ad45857a#e36187e55b0c7b68899e6f73f39e97e4ad45857a" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "mapbox-earcut" },
     { name = "networkx" },
     { name = "numpy" },
     { name = "scipy" },
     { name = "shapely" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a3/b2/39a55c2ebb32320bb9ebaed8fe588563b57135c6540ac927b3345b67286a/compas-3.0.0.tar.gz", hash = "sha256:f3dafa227c449f5fa469b75a1a821fc79dc5261d57ca1d0f95f6a96df3989f78", size = 563131, upload-time = "2026-12-09T12:32:22.933Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/86/ab/7198caf0594c2b6e6b3c5374a5aea0c2a73867e022d9d59435afecbdd0ef/compas-3.0.0-py3-none-any.whl", hash = "sha256:7e9f44a0df844776f976f37ac3e0ef79f32cc6a01706cc7d38d1966dba8c6908", size = 704432, upload-time = "2026-12-09T12:32:21.085Z" },
 ]
 
 [[package]]
@@ -344,7 +349,7 @@ docs = [
 
 [package.metadata]
 requires-dist = [
-    { name = "compas", git = "https://github.com/compas-dev/compas.git?rev=e36187e55b0c7b68899e6f73f39e97e4ad45857a" },
+    { name = "compas", specifier = ">=3,<4" },
     { name = "freetype-py" },
     { name = "pillow" },
     { name = "pyopengl" },

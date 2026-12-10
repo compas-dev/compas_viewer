@@ -18,7 +18,7 @@ environment with uv:
 ```bash
 git clone https://github.com/compas-dev/compas_viewer.git
 cd compas_viewer
-uv sync --frozen --group dev --group docs
+uv sync --locked --group dev --group docs
 ```
 
 Run the same checks used by continuous integration:

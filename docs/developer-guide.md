@@ -9,7 +9,7 @@ COMPAS Viewer supports Python 3.12 and newer:
 ```bash
 git clone https://github.com/compas-dev/compas_viewer.git
 cd compas_viewer
-uv sync --frozen --group dev --group docs
+uv sync --locked --group dev --group docs
 ```
 
 The direct uv commands are authoritative:

@@ -2,7 +2,9 @@ name: docs
 
 on:
   pull_request:
-    branches: [main, c3-upgrade]
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -22,9 +24,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes libegl1 python3-opengl
-      - uses: compas-dev/compas-actions/docs@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/docs@v2
         with:
-          python-version: "3.12"
-          dependency-groups: docs
-          extras: ""
           strict: true

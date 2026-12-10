@@ -54,7 +54,7 @@ python -m pip install compas_viewer
 ```bash
 git clone https://github.com/compas-dev/compas_viewer.git
 cd compas_viewer
-uv sync --frozen --group dev --group docs
+uv sync --locked --group dev --group docs
 ```
 
 See the [Getting Started](https://compas.dev/compas_viewer/latest/installation/) instructions in the docs for detailed installation guidelines.

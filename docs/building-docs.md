@@ -8,7 +8,7 @@ From the repository root, synchronize the locked development and documentation
 groups:
 
 ```bash
-uv sync --frozen --group dev --group docs
+uv sync --locked --group dev --group docs
 ```
 
 This installs MkDocs, MkDocs Material, mkdocstrings, Pyright, Pytest, Ruff,
@@ -172,7 +172,7 @@ Keep types in Python annotations rather than repeating them in parameter descrip
 Install the documentation extra in the active environment:
 
 ```bash
-uv sync --frozen --group docs
+uv sync --locked --group docs
 ```
 
 Using `python -m mkdocs` ensures that MkDocs runs from the same environment as the selected Python interpreter.
@@ -182,7 +182,7 @@ Using `python -m mkdocs` ensures that MkDocs runs from the same environment as t
 Install the project in editable mode with all documentation dependencies:
 
 ```bash
-uv sync --frozen --group dev --group docs
+uv sync --locked --group dev --group docs
 ```
 
 Then verify that the active interpreter can import the package:

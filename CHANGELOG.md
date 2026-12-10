@@ -222,8 +222,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   documentation and continuous integration.
 * Reworked package and release verification to build once, inspect the exact
   wheel and source distribution, and reuse those artifacts for publication.
-* Replaced the mutable COMPAS development-branch install with an exact COMPAS
-  3 candidate revision for the locked development environment.
+* Resolved COMPAS 3 from PyPI in the development lockfile and used the same
+  released dependency for CI, documentation, and distribution checks.
 * Migrated plugin discovery from `__all_plugins__` package scanning to a
   lightweight `compas_viewer.plugins` module in the `compas.plugins` entry-point
   group, with scene imports deferred until registration.
@@ -238,9 +238,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 * Updated package metadata, static asset inclusion, Pyright configuration, and
   CI version matrices for Python 3.12 through 3.14, and marked the installed
   distribution as typed with `py.typed`.
-* Migrated CI, pull-request checks, coverage, and releases to the composable
-  `compas-actions` v2 candidate actions with `uv` environments and trusted PyPI
-  publishing.
+* Migrated CI, pull-request checks, coverage, and releases to the published
+  `compas-actions@v2` actions. Pull requests and releases target `main`, and
+  releases use trusted PyPI publishing.
 * Kept a thin `uv run invoke check` convenience task for Ruff and Pyright and
   removed obsolete release and Grasshopper component tasks from the viewer
   task collection.
@@ -288,6 +288,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+* Preserved sibling insertion order when attaching existing objects through
+  either Viewer scene implementation using COMPAS 3's `Scene.add_object`.
+* Kept point and point-cloud color editing on the dedicated Point color
+  control after COMPAS 3 added a generic color field to scene objects.
 * Fixed macOS composition for the opt-in viewport in an existing Qt
   application. Viewer reuses an active host event loop and releases its
   OpenGL resources and settings dialog when closed.

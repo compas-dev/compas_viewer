@@ -30,6 +30,7 @@ RUN_CALLBACK_EXAMPLE = """
 import json
 import runpy
 import sys
+from unittest.mock import patch
 
 from compas_viewer import Viewer
 
@@ -47,7 +48,9 @@ Viewer.refresh_geometry = record_refresh("geometry")
 Viewer.refresh_appearance = record_refresh("appearance")
 Viewer.refresh_transform = record_refresh("transform")
 Viewer.show = lambda self: None
-namespace = runpy.run_path(sys.argv[1], run_name="__main__")
+samples = {"tubemesh.off": sys.argv[5]}
+with patch("compas.get", side_effect=samples.__getitem__):
+    namespace = runpy.run_path(sys.argv[1], run_name="__main__")
 namespace[sys.argv[2]](*json.loads(sys.argv[3]))
 assert refreshes == json.loads(sys.argv[4])
 """
@@ -223,7 +226,9 @@ def test_documentation_example_smoke(relative_path, expected_objects, expected_a
         ("docs/examples/ui/sidedock.py", "refresh_viewer", [None, 1.0], [["appearance", 1]]),
     ],
 )
-def test_documentation_callback_uses_public_refresh(relative_path, callback, callback_args, expected_refreshes):
+def test_documentation_callback_uses_public_refresh(relative_path, callback, callback_args, expected_refreshes, tmp_path):
+    sample_mesh = tmp_path / "tubemesh.off"
+    sample_mesh.write_text("OFF\n3 1 0\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2\n")
     environment = os.environ.copy()
     environment["QT_QPA_PLATFORM"] = "offscreen"
     subprocess.run(
@@ -235,6 +240,7 @@ def test_documentation_callback_uses_public_refresh(relative_path, callback, cal
             callback,
             json.dumps(callback_args),
             json.dumps(expected_refreshes),
+            str(sample_mesh),
         ],
         check=True,
         cwd=ROOT,

@@ -28,7 +28,7 @@ def consume_viewer_types(
     point: PointLike,
 ) -> None:
     added: SceneObject = scene.add(item)
-    preserved: SceneObject = scene.add_object(sceneobject)
+    preserved: SceneObject = scene.add_object(sceneobject, index=0)
     camera = Camera.__new__(Camera)
     camera.position = point
     camera.target = point

@@ -5,8 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
-CORE_CANDIDATE = "e36187e55b0c7b68899e6f73f39e97e4ad45857a"
-COMPAS_ACTIONS = "5c64e6e2b576a1232d28fed47d9478ca8eb63b2d"
+DISTRIBUTION_SCRIPT = ROOT / ".github" / "build_distributions.sh"
 
 
 def workflow_text(name):
@@ -15,18 +14,26 @@ def workflow_text(name):
 
 def test_project_uses_locked_dependency_groups_and_compas_3():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    compas = next(package for package in lock["package"] if package["name"] == "compas")
     assert "optional-dependencies" not in project["project"]
     assert set(project["dependency-groups"]) == {"dev", "docs"}
     assert "compas>=3,<4" in project["project"]["dependencies"]
-    assert project["tool"]["uv"]["sources"]["compas"]["rev"] == CORE_CANDIDATE
+    assert "compas" not in project["tool"].get("uv", {}).get("sources", {})
+    assert compas["source"] == {"registry": "https://pypi.org/simple"}
+    assert re.fullmatch(r"3\.\d+\.\d+", compas["version"])
     assert project["tool"]["pyright"]["include"] == ["src/compas_viewer", "docs/examples"]
     assert "black" not in project["tool"]
 
 
-def test_workflow_actions_are_immutable():
+def test_workflows_use_release_tags_and_target_main():
     for workflow in WORKFLOWS.glob("*.yml"):
-        for action, revision in re.findall(r"uses:\s+([^@\s]+)@([^\s]+)", workflow.read_text()):
-            assert re.fullmatch(r"[0-9a-f]{40}", revision), f"{workflow.name}: {action}@{revision}"
+        config = workflow.read_text()
+        assert "c3-upgrade" not in config
+        for action, revision in re.findall(r"uses:\s+([^@\s]+)@([^\s]+)", config):
+            assert re.fullmatch(r"v\d+(?:\.\d+\.\d+)?", revision), f"{workflow.name}: {action}@{revision}"
+            if action.startswith("compas-dev/compas-actions/"):
+                assert revision == "v2", f"{workflow.name}: {action}@{revision}"
 
 
 def test_quality_workflow_keeps_headless_graphics_provisioning_visible():
@@ -40,8 +47,7 @@ def test_quality_workflow_keeps_headless_graphics_provisioning_visible():
     assert "docs-only" not in workflow
     assert "ruff check --fix" not in workflow
     assert "remove-future" not in workflow
-    assert CORE_CANDIDATE in workflow
-    assert f"compas-actions/setup-python@{COMPAS_ACTIONS}" in workflow
+    assert "compas-actions/setup-python@v2" in workflow
 
 
 def test_authoritative_examples_have_declared_categories_and_no_temp_archive():
@@ -57,30 +63,31 @@ def test_documentation_and_release_workflows_are_strict_and_build_once():
     release = workflow_text("release.yml")
     assert "QT_QPA_PLATFORM: offscreen" in docs
     assert "strict: true" in docs
-    assert release.count("uv build --out-dir") == 1
+    assert release.count("bash .github/build_distributions.sh") == 1
     assert "needs: [detect, docs-build, prepare]" in release
     assert "needs: [detect, publish]" in release
-    assert "pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33" in release
+    assert "pypa/gh-action-pypi-publish@v" in release
     assert "id-token: write" in release
 
 
 def test_artifact_workflows_verify_graphics_free_plugin_discovery():
     for name in ["build.yml", "release.yml"]:
-        workflow = workflow_text(name)
-        verifier = '"${GITHUB_WORKSPACE}/.github/verify_plugin_discovery.py"'
-        assert verifier in workflow
-        assert workflow.index(verifier) < workflow.index("freetype-py Pillow PyOpenGL PySide6")
-        assert "tests/installed_typing_consumer.py" in workflow
-        assert '" -m pyright' in workflow
+        assert "bash .github/build_distributions.sh" in workflow_text(name)
+    script = DISTRIBUTION_SCRIPT.read_text()
+    verifier = '"$workspace/.github/verify_plugin_discovery.py"'
+    assert script.index(verifier) < script.index('"$artifact" pyright')
+    assert '"$python" -m pyright' in script
+    assert "tests/installed_typing_consumer.py" in script
 
 
-def test_candidate_build_checks_and_uploads_both_exact_distributions():
+def test_build_checks_and_uploads_both_exact_distributions():
     workflow = workflow_text("build.yml")
+    script = DISTRIBUTION_SCRIPT.read_text()
     assert "github.event.pull_request.head.sha || github.sha" in workflow
-    assert 'test "$(git rev-parse HEAD)" = "${VIEWER_CANDIDATE_SHA}"' in workflow
-    assert 'for artifact in "${RUNNER_TEMP}"/dist/*.whl "${RUNNER_TEMP}"/dist/*.tar.gz; do' in workflow
-    assert 'uv pip install --python "${python}" --no-deps --no-cache "${artifact}"' in workflow
-    assert "sha256sum --check SHA256SUMS" in workflow
+    assert 'test "$(git rev-parse HEAD)" = "${VIEWER_REVISION}"' in workflow
+    assert 'for artifact in "$dist_dir"/*.whl "$dist_dir"/*.tar.gz; do' in script
+    assert 'uv pip install --python "$python" --no-deps --no-cache "$artifact"' in script
+    assert "sha256sum -- *.whl *.tar.gz > SHA256SUMS" in workflow
     assert "name: viewer-python-distributions" in workflow
 
 

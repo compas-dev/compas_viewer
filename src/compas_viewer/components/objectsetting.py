@@ -337,7 +337,7 @@ class ObjectSetting(Container):
             except SceneItemNotBoundError:
                 pass
         if isinstance(item, (Point, Pointcloud)):
-            for name in ("show_points", "show_surfaces", "surfacecolor", "show_lines", "linecolor", "linewidth"):
+            for name in ("color", "show_points", "show_surfaces", "surfacecolor", "show_lines", "linecolor", "linewidth"):
                 attributes.pop(name, None)
         if standalone and isinstance(item, (Curve, Line, Polyline)):
             for name in ("show_surfaces", "surfacecolor"):

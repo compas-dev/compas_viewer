@@ -118,9 +118,9 @@ class _ViewportScene(Scene):
         _apply_viewport_defaults(item, self._content_color, kwargs)
         return super().add(item, parent=parent, **kwargs)
 
-    def add_object(self, sceneobject: "SceneObject", parent: "SceneObject | SceneNode | None" = None) -> "SceneObject":
+    def add_object(self, sceneobject: "SceneObject", parent: "SceneObject | SceneNode | None" = None, *, index: int | None = None) -> "SceneObject":
         """Attach an occurrence and schedule a refresh in its Viewer."""
-        added = super().add_object(sceneobject, parent=parent)
+        added = super().add_object(sceneobject, parent=parent, index=index)
         if self._on_hierarchy_changed is not None:
             self._on_hierarchy_changed(True)
         return added
