@@ -1,45 +1,60 @@
-from compas_occ.brep import OCCBrep
+from collections.abc import Iterable
+from typing import cast
 
-from compas.geometry import Line
-from compas.geometry import Point
-from compas.scene import GeometryObject
-from compas.tolerance import TOL
+from compas.geometry import Brep
+from compas.geometry import Tessellation
+from compas.itertools import pairwise
+from compas.typing import PointLike
+from compas.typing import RealInput
+from compas.typing import VerticesFaces
 
 from .geometryobject import GeometryObject as ViewerGeometryObject
 
 
-class BRepObject(ViewerGeometryObject, GeometryObject):
-    """Viewer scene object for displaying COMPAS OCCBrep geometry.
+class BRepObject(ViewerGeometryObject):
+    """Viewer scene object for displaying COMPAS Brep geometry.
 
-    Attributes
-    ----------
-    brep : :class:`compas_occ.brep.OCCBrep`
-        The compas_occ Brep object.
-    mesh : :class:`compas.datastructures.Mesh`
-        The mesh representation of the Brep.
+    The object consumes the stable `compas.geometry.Brep` wrapper. The active
+    Brep backend provides tessellation and topology through COMPAS plugins.
 
-    See Also
-    --------
-    :class:`compas_occ.brep.Brep`
     """
 
-    geometry: OCCBrep
-
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs) -> None:
         super().__init__(**kwargs)
-        self._viewmesh, self._boundaries = self.geometry.to_tesselation(TOL.lineardeflection)
+        self._tessellation: Tessellation | None = None
+
+    def refresh_data(self) -> None:
+        """Regenerate one coherent tessellation and all render buffers.
+
+        A Brep is mutable. Re-tessellating at the refresh boundary keeps its
+        boundary curves and face buffers synchronized with the current Brep
+        while avoiding duplicate tessellation work during one refresh.
+
+        """
+        geometry = cast(Brep, self.geometry)
+        self._tessellation = geometry.to_tessellation()
+        super().refresh_data()
 
     @property
-    def points(self) -> list[Point]:
-        return self.geometry.points
+    def tessellation(self) -> Tessellation:
+        """Tessellation used by the current render-data refresh."""
+        if self._tessellation is None:
+            geometry = cast(Brep, self.geometry)
+            self._tessellation = geometry.to_tessellation()
+        return self._tessellation
 
     @property
-    def lines(self) -> list[Line]:
-        lines = []
-        for polyline in self._boundaries:
-            lines += polyline.lines
-        return lines
+    def points(self) -> list[Iterable[RealInput]]:
+        """Boundary vertices of the Brep."""
+        geometry = cast(Brep, self.geometry)
+        return [point for point in geometry.points]
 
     @property
-    def viewmesh(self) -> tuple[list[Point], list[list[int]]]:
-        return self._viewmesh.to_vertices_and_faces(triangulated=True)
+    def lines(self) -> list[tuple[PointLike, PointLike]]:
+        """Discretized boundary curves of the Brep."""
+        return [segment for polyline in self.tessellation.polylines for segment in pairwise(polyline)]
+
+    @property
+    def viewmesh(self) -> VerticesFaces:
+        """Triangulated view mesh of the Brep."""
+        return self.tessellation.vertices, self.tessellation.triangles

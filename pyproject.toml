@@ -8,25 +8,53 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "compas_viewer"
-description = "Standalone viewer for COMPAS 2 based on PyOpenGL and PyQt6."
-keywords = ['visualisation', 'compas', 'pyopengl', 'pyqt6']
+description = "A standalone, high-performance 3D viewer for COMPAS."
+keywords = ["architecture", "engineering", "visualization", "opengl", "qt"]
 authors = [
     { name = "tom van mele", email = "tom.v.mele@gmail.com" },
     { name = "Li Chen", email = "li.chen@arch.ethz.ch" },
     { name = "Zac Zhuo Zhang", email = "zhuo.zhang@arch.ethz.ch" },
 ]
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
-requires-python = ">=3.9"
-dynamic = ['dependencies', 'optional-dependencies', 'version']
+requires-python = ">=3.12"
+dynamic = ["version"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Topic :: Scientific/Engineering",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+dependencies = [
+    "compas>=3,<4",
+    "freetype-py",
+    "PyOpenGL",
+    "Pillow",
+    "PySide6",
+]
+
+[dependency-groups]
+dev = [
+    "build>=1.2",
+    "bump-my-version>=1.2",
+    "invoke>=2.2",
+    "packaging>=24",
+    "pyright==1.1.414",
+    "pytest>=8",
+    "pytest-cov>=5",
+    "ruff>=0.14",
+    "twine>=6",
+]
+docs = [
+    { include-group = "dev" },
+    "mike>=2",
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.30",
 ]
 
 [project.urls]
@@ -34,6 +62,11 @@ Homepage = "https://compas-dev.github.io/compas_viewer"
 Documentation = "https://compas-dev.github.io/compas_viewer"
 Repository = "https://github.com/compas-dev/compas_viewer.git"
 Changelog = "https://github.com/compas-dev/compas_viewer/blob/main/CHANGELOG.md"
+Issues = "https://github.com/compas-dev/compas_viewer/issues"
+Forum = "https://forum.compas-framework.org/"
+
+[project.entry-points."compas.plugins"]
+compas_viewer = "compas_viewer.plugins"
 
 # ============================================================================
 # setuptools config
@@ -46,17 +79,20 @@ zip-safe = false
 
 [tool.setuptools.dynamic]
 version = { attr = "compas_viewer.__version__" }
-dependencies = { file = "requirements.txt" }
-optional-dependencies = { dev = { file = "requirements-dev.txt" } }
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-compas_viewer = ['config.json']
-"compas_viewer.assets" = ["*.svg", "*.png"]
-"compas_viewer.assets.fonts" = ["*.ttf"]
-"compas_viewer.renderer.shaders" = ["*.vert", "*.frag", "*.geom"]
+compas_viewer = [
+    "py.typed",
+    "assets/fonts/*.ttf",
+    "assets/icons/*.png",
+    "assets/icons/*.svg",
+    "renderer/shaders/*.frag",
+    "renderer/shaders/*.geom",
+    "renderer/shaders/*.vert",
+]
 
 # ============================================================================
 # replace pytest.ini
@@ -66,7 +102,7 @@ compas_viewer = ['config.json']
 minversion = "6.0"
 testpaths = ["tests", "src/compas_viewer"]
 python_files = ["test_*.py", "*_test.py", "test.py"]
-addopts = ["-ra", "--strict-markers", "--doctest-glob=*.rst", "--tb=short"]
+addopts = ["-ra", "--strict-markers", "--doctest-glob=*.md", "--tb=short", "--import-mode=importlib"]
 doctest_optionflags = [
     "NORMALIZE_WHITESPACE",
     "IGNORE_EXCEPTION_DETAIL",
@@ -96,16 +132,13 @@ search = "Unreleased"
 replace = "[{new_version}] {now:%Y-%m-%d}"
 
 # ============================================================================
-# replace setup.cfg
+# style and static analysis
 # ============================================================================
-
-[tool.black]
-line-length = 179
 
 [tool.ruff]
 line-length = 179
 indent-width = 4
-target-version = "py39"
+target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
@@ -128,3 +161,8 @@ max-doc-length = 179
 [tool.ruff.format]
 docstring-code-format = true
 docstring-code-line-length = "dynamic"
+exclude = ["docs/**/*.md"]
+
+[tool.pyright]
+include = ["src/compas_viewer", "docs/examples"]
+pythonVersion = "3.12"

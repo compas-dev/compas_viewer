@@ -4,6 +4,8 @@
 in vec3 position;
 in vec4 color;
 in float object_index;
+in vec3 vertex_normal;
+in vec4 arrowhead;
 
 // Uniforms
 uniform mat4 projection;
@@ -11,11 +13,15 @@ uniform mat4 viewworld;
 uniform samplerBuffer transformBuffer;
 uniform samplerBuffer settingsBuffer;
 uniform bool is_grid;
+uniform bool is_instance;
+uniform bool use_vertex_normals;
+uniform bool use_arrowheads;
 uniform int element_type;
 
 // Outputs
 out vec4 vertex_color;
 out vec3 ec_pos;
+out vec3 ec_vertex_normal;
 out float is_selected;
 out float show;
 out float show_points;
@@ -23,6 +29,7 @@ out float show_lines;
 out float show_faces;
 out vec4 instance_color;
 out float object_opacity;
+flat out int is_arrowhead;
 
 float getEffectiveShow(float objectIndex) {
     float showValue = texelFetch(settingsBuffer, int(objectIndex * 3)).r;
@@ -70,6 +77,28 @@ mat4 getEffectiveTransform(float objectIndex) {
     return transform;
 }
 
+vec4 cameraFacingCorner(vec4 base, vec3 baseToTip, float widthScale) {
+    float headLength = length(baseToTip);
+    if (headLength == 0.0) {
+        return base;
+    }
+
+    vec3 tip = base.xyz + baseToTip;
+    vec2 projectedBase = base.xy;
+    if (projection[3][3] == 0.0 && base.z < -1e-6 && tip.z < -1e-6) {
+        // Keep the base aligned with the shaft endpoint in perspective.
+        projectedBase *= tip.z / base.z;
+    }
+    vec2 projectedShaft = tip.xy - projectedBase;
+    float projectedLength = length(projectedShaft);
+    vec2 along = projectedLength > 1e-5 * headLength ? projectedShaft / projectedLength : vec2(0.0, 1.0);
+    vec2 across = vec2(-along.y, along.x);
+    // An end-on view still needs a triangle with nonzero screen area.
+    float height = max(projectedLength, 0.25 * headLength);
+    vec2 corner = tip.xy - along * height + across * (widthScale * height);
+    return vec4(corner, tip.z, base.w);
+}
+
 void main() {
     // Initialize transform matrix and handle grid case
     mat4 transform = is_grid ? mat4(1.0) : getEffectiveTransform(object_index);
@@ -98,6 +127,16 @@ void main() {
     // Calculate final position
     vertex_color = color;
     vec4 worldPos = transform * vec4(position, 1.0);
+    is_arrowhead = element_type == 2 && !is_grid && use_arrowheads && arrowhead.w != 0.0 ? 1 : 0;
+    ec_vertex_normal = vec3(0.0);
+    if (element_type == 2 && use_vertex_normals && !is_grid && !is_instance && dot(vertex_normal, vertex_normal) > 0.0) {
+        mat3 linear_transform = mat3(viewworld * transform);
+        float orientation = sign(determinant(linear_transform));
+        if (orientation != 0.0) {
+            // Reflections reverse which winding faces the camera.
+            ec_vertex_normal = orientation * transpose(inverse(linear_transform)) * vertex_normal;
+        }
+    }
     
     // Bypass matrix transformations 2D elements
     if (element_type == 4) {
@@ -105,9 +144,14 @@ void main() {
         ec_pos = position;
     } else {
         vec4 viewPos = viewworld * worldPos;
+        if (is_arrowhead != 0) {
+            // The tip has a zero offset. The two base corners share its view depth.
+            viewPos = cameraFacingCorner(viewPos, mat3(viewworld * transform) * arrowhead.xyz, arrowhead.w);
+        }
         gl_Position = projection * viewPos;
         ec_pos = vec3(viewPos);
     }
     
-    gl_PointSize = pointSize;
+    // Make small points easier to acquire without changing visible rendering.
+    gl_PointSize = is_instance ? max(pointSize, 12.0) : pointSize;
 }

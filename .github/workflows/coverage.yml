@@ -1,0 +1,39 @@
+name: coverage
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux EGL/OpenGL runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 python3-opengl
+      - uses: compas-dev/compas-actions/setup-python@v2
+        with:
+          python-version: "3.12"
+          dependency-groups: dev
+      - name: Run tests collecting coverage reports
+        run: uv run --no-sync pytest --cov src/compas_viewer --cov-report=xml --cov-report=term
+      - name: Upload coverage reports to Codecov
+        uses: codecov/codecov-action@v5.5.5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}

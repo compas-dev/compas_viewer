@@ -1,44 +1,78 @@
 name: build
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build_ubuntu:
-    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ["3.9", "3.10", "3.11"]
-    steps:
-      - name: update
-        run: sudo apt-get update
-      - name: install libegl1
-        run: sudo apt-get install libegl1
-      - name: install python3-opengl
-        run: sudo apt-get install python3-opengl
-      - uses: compas-dev/compas-actions.build@v4
-        with:
-          invoke_lint: true
-          invoke_test: true
-          python: ${{ matrix.python }}
-
-  build:
-    if: "!contains(github.event.pull_request.labels.*.name, 'docs-only')"
+  quality:
     runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-        python: ["3.9", "3.10", "3.11"]
-
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: compas-dev/compas-actions.build@v4
+      - uses: actions/checkout@v7.0.1
         with:
-          invoke_lint: true
-          invoke_test: true
-          python: ${{ matrix.python }}
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install Linux EGL/OpenGL runtime
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 python3-opengl
+      - uses: compas-dev/compas-actions/setup-python@v2
+        with:
+          python-version: ${{ matrix.python }}
+          dependency-groups: dev
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync pyright
+      - run: uv run --no-sync pytest
+
+  distributions:
+    needs: quality
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Install Linux EGL/OpenGL runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 python3-opengl
+      - uses: compas-dev/compas-actions/setup-python@v2
+        with:
+          python-version: "3.12"
+          dependency-groups: dev
+      - name: Build and verify the wheel and sdist
+        env:
+          VIEWER_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "${VIEWER_REVISION}"
+          bash .github/build_distributions.sh "${RUNNER_TEMP}/dist"
+          compas_version=$(uv run --no-sync python -c 'from importlib.metadata import version; print(version("compas"))')
+          cd "${RUNNER_TEMP}/dist"
+          sha256sum -- *.whl *.tar.gz > SHA256SUMS
+          printf 'Viewer %s\nCOMPAS %s\n' "${VIEWER_REVISION}" "${compas_version}" > source-revisions.txt
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: viewer-python-distributions
+          path: ${{ runner.temp }}/dist/
+          if-no-files-found: error

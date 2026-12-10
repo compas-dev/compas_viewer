@@ -2,47 +2,198 @@ name: release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  build_ubuntu:
+  detect:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ["3.9", "3.10", "3.11"]
+    outputs:
+      is-release: ${{ steps.release.outputs.is-release }}
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
     steps:
-      - name: update
-        run: sudo apt-get update
-      - name: install libegl1
-        run: sudo apt-get install libegl1
-      - name: install python3-opengl
-        run: sudo apt-get install python3-opengl
-      - uses: compas-dev/compas-actions.build@v4
-        with:
-          invoke_lint: true
-          invoke_test: true
-          python: ${{ matrix.python }}
+      - id: release
+        uses: compas-dev/compas-actions/release-check@v2
 
-  build:
+  validate:
+    needs: detect
+    if: needs.detect.outputs.is-release == 'true'
     runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
     strategy:
+      fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-        python: ["3.9", "3.10", "3.11"]
-
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12", "3.13", "3.14"]
     steps:
-      - uses: compas-dev/compas-actions.build@v4
+      - uses: actions/checkout@v7.0.1
         with:
-          invoke_lint: true
-          invoke_test: true
-          python: ${{ matrix.python }}
+          persist-credentials: false
+      - name: Install Linux EGL/OpenGL runtime
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 python3-opengl
+      - uses: compas-dev/compas-actions/setup-python@v2
+        with:
+          python-version: ${{ matrix.python }}
+          dependency-groups: dev
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run pytest
 
-  Publish:
-    needs: [build, build_ubuntu]
+  docs-build:
+    needs: detect
+    if: needs.detect.outputs.is-release == 'true'
     runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
     steps:
-      - uses: compas-dev/compas-actions.publish@v3
+      - name: Install Linux EGL/OpenGL runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 python3-opengl
+      - uses: compas-dev/compas-actions/docs@v2
         with:
-          pypi_token: ${{ secrets.PYPI }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          strict: true
+
+  prepare:
+    needs: [detect, validate]
+    if: needs.detect.outputs.is-release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux EGL/OpenGL runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 python3-opengl
+      - uses: compas-dev/compas-actions/setup-python@v2
+        with:
+          python-version: "3.12"
+          dependency-groups: dev
+      - name: Build and verify the wheel and sdist
+        shell: bash
+        run: bash .github/build_distributions.sh "${RUNNER_TEMP}/dist"
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          name: python-package-distributions
+          path: ${{ runner.temp }}/dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [detect, docs-build, prepare]
+    if: needs.detect.outputs.is-release == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/compas-viewer
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8.0.1
+        with:
+          name: python-package-distributions
+          path: ${{ runner.temp }}/dist
+      - uses: pypa/gh-action-pypi-publish@v1.14.2
+        with:
+          packages-dir: ${{ runner.temp }}/dist
+
+  github-release:
+    needs: [detect, publish]
+    if: needs.detect.outputs.is-release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: compas-dev/compas-actions/github-release@v2
+        with:
+          github-token: ${{ github.token }}
+          tag-name: ${{ needs.detect.outputs.tag }}
+          target: ${{ github.sha }}
+          release-name-prefix: COMPAS Viewer
+          distribution-artifact-name: python-package-distributions
+
+  docs:
+    needs: [detect, github-release]
+    if: needs.detect.outputs.is-release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Linux EGL/OpenGL runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libegl1 python3-opengl
+      - uses: compas-dev/compas-actions/setup-python@v2
+        with:
+          dependency-groups: docs
+      - name: Deploy versioned documentation with Mike
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          gh auth setup-git
+          git branch gh-pages origin/gh-pages
+
+          pages=$(mktemp -d "${RUNNER_TEMP}/viewer-pages.XXXXXX")
+          legacy_index=$(git show origin/gh-pages:versions.json | jq 'any(.[]; has("name") and (has("title") | not))')
+          if [[ "$legacy_index" == true ]]; then
+            git worktree add --quiet "$pages" gh-pages
+            trap 'git worktree remove --force "$pages"' EXIT
+            jq 'map(select(.version != "latest") | {
+              version,
+              title: (.name | rtrimstr(" (stable)")),
+              aliases: (if (.name | endswith(" (stable)")) then ["stable"] else [] end)
+            })' "$pages/versions.json" > "$pages/versions.mike.json"
+            mv "$pages/versions.mike.json" "$pages/versions.json"
+            git -C "$pages" commit -m 'Convert documentation version index to Mike' -- versions.json
+            git worktree remove "$pages"
+            trap - EXIT
+          fi
+
+          uv run mike deploy --config-file mkdocs.yml --update-aliases "$VERSION" latest stable
+          uv run mike set-default --config-file mkdocs.yml latest
+
+          # The published Sphinx pages still read name and url from this index.
+          git worktree add --quiet "$pages" gh-pages
+          trap 'git worktree remove --force "$pages"' EXIT
+          jq --arg site 'https://compas.dev/compas_viewer/' \
+            'map(. + {
+              name: (.title + (if (.aliases | index("stable")) then " (stable)" else "" end)),
+              url: ($site + .version + "/")
+            })' \
+            "$pages/versions.json" > "$pages/versions.compat.json"
+          mv "$pages/versions.compat.json" "$pages/versions.json"
+          git -C "$pages" commit -m 'Keep the Sphinx documentation version selector working' -- versions.json
+          git push origin gh-pages
+      - name: Request a build from the existing GitHub Pages source branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/pages/builds"

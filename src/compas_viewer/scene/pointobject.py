@@ -1,3 +1,5 @@
+from typing import cast
+
 from compas.geometry import Point
 
 from .geometryobject import GeometryObject
@@ -6,12 +8,11 @@ from .geometryobject import GeometryObject
 class PointObject(GeometryObject):
     """Viewer scene object for displaying COMPAS Point geometry."""
 
-    geometry: Point
-
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.show_points = True
+    @property
+    def show_points(self) -> bool:
+        """Use the point channel whenever the occurrence is visible."""
+        return True
 
     @property
     def points(self) -> list[Point]:
-        return [self.geometry]
+        return [cast(Point, self.geometry)]

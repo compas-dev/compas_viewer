@@ -1,67 +1,38 @@
+from typing import TYPE_CHECKING
+
 from .button import Button
 from .container import Container
 from .numberedit import NumberEdit
 
+if TYPE_CHECKING:
+    from .viewport import ViewPort
+
 
 class CameraSetting(Container):
-    """
-    A form component for displaying and updating camera settings in the viewer.
-    This component allows users to modify the camera's target and position
-    with real-time updates.
+    """Display and update camera settings with bound numeric controls.
 
-    Attributes
+    Parameters
     ----------
-    target_x : NumberEdit
-        Number editor for camera target X coordinate.
-    target_y : NumberEdit
-        Number editor for camera target Y coordinate.
-    target_z : NumberEdit
-        Number editor for camera target Z coordinate.
-    position_x : NumberEdit
-        Number editor for camera position X coordinate.
-    position_y : NumberEdit
-        Number editor for camera position Y coordinate.
-    position_z : NumberEdit
-        Number editor for camera position Z coordinate.
-    fov : NumberEdit
-        Number editor for camera field of view.
-    near : NumberEdit
-        Number editor for camera near plane.
-    far : NumberEdit
-        Number editor for camera far plane.
-    scale : NumberEdit
-        Number editor for camera scale.
-    zoomdelta : NumberEdit
-        Number editor for camera zoom delta.
-    rotationdelta : NumberEdit
-        Number editor for camera rotation delta.
-    pandelta : NumberEdit
-        Number editor for camera pan delta.
-    reset_button : Button
-        Button to reset camera to default position.
+    viewport
+        Viewport whose camera is edited.
 
-    Example
-    -------
-    >>> camera_setting = CameraSetting()
-    >>> camera_setting.update()
     """
 
-    def __init__(self) -> None:
-        super().__init__(container_type="scrollable")
+    def __init__(self, viewport: "ViewPort") -> None:
+        super().__init__(container_type="scrollable", compact=True)
+        self.viewport = viewport
+        drawing_widget = getattr(viewport, "drawing_widget", None)
+        self.renderer = viewport.renderer if drawing_widget is None else drawing_widget
         self.populate()
 
     def populate(self) -> None:
         """Populate the form with camera setting components."""
         self.reset()
 
-        if not hasattr(self.viewer, "ui"):
-            # If the ui is not initialized, don't populate the form
-            return
+        def _update_camera(*args: object) -> None:
+            self.renderer.update()
 
-        def _update_camera(*args):
-            self.viewer.renderer.update()
-
-        camera = self.viewer.renderer.camera
+        camera = self.renderer.camera
 
         # Create NumberEdit components for target (bind directly to camera.target)
         self.target_x = NumberEdit(camera.target, "x", title="Target X", action=_update_camera)
@@ -98,14 +69,14 @@ class CameraSetting(Container):
         self.add(self.pandelta)
 
         # Add reset button
-        def _reset_camera():
+        def _reset_camera() -> None:
             """Reset camera to default settings."""
-            camera = self.viewer.renderer.camera
+            camera = self.renderer.camera
             config = self.viewer.config.camera
 
             # Reset all camera properties to config defaults
-            camera.target.set(*config.target)
-            camera.position.set(*config.position)
+            camera.target.set(*config.target)  # type: ignore[arg-type]
+            camera.position.set(*config.position)  # type: ignore[arg-type]
             camera.fov = config.fov
             camera.near = config.near
             camera.far = config.far
@@ -114,7 +85,7 @@ class CameraSetting(Container):
             camera.rotationdelta = config.rotationdelta
             camera.pandelta = config.pandelta
 
-            self.viewer.renderer.update()
+            self.renderer.update()
             # Update the form values
             self.update()
 
@@ -123,9 +94,7 @@ class CameraSetting(Container):
 
     def update(self) -> None:
         """Update the form with current camera settings."""
-        self.populate()
-
-        camera = self.viewer.renderer.camera
+        camera = self.renderer.camera
 
         # Update the NumberEdit components
         if hasattr(self, "target_x"):

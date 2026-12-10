@@ -1,91 +1,50 @@
-from typing import Union
-
-import numpy as np
-from numpy import array
+from typing import TYPE_CHECKING
+from typing import Any
 
 from compas.data import Data
 from compas.datastructures import Mesh
 from compas.geometry import Geometry
-from compas.scene import GeometryObject
 
-from .sceneobject import ShaderDataType
-from .sceneobject import ViewerSceneObject
+if TYPE_CHECKING:
+    from compas.scene import Group
+    from compas.scene import Scene
+    from compas.scene import SceneNode
+    from compas.scene import SceneObject
 
 
 class Collection(Data):
-    def __init__(self, items: list[Union[Geometry, Mesh]] = None, **kwargs):
+    """Compatibility shortcut for adding a group of items to a Viewer-created scene.
+
+    The scene stores a Core group and individual child objects when added. The
+    same items may also be added to an explicit Core Scene group.
+
+    """
+
+    def __init__(self, items: list[Geometry | Mesh] | None = None, **kwargs) -> None:
         super().__init__(**kwargs)
-        self.items = items
+        self.items = items or []
 
     @property
-    def __data__(self):
+    def __data__(self) -> dict[str, list[Geometry | Mesh]]:
         return {"items": self.items}
 
 
-class CollectionObject(ViewerSceneObject, GeometryObject):
-    """Viewer scene object for displaying a collection of COMPAS geometries."""
-
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        kwargs.pop("item")
-        self.objects = [ViewerSceneObject(item=item, **kwargs) for item in self.collection.items]
-
-    @property
-    def collection(self) -> Collection:
-        return self.item
-
-    def _read_points_data(self) -> ShaderDataType:
-        positions = []
-        colors = []
-        elements = []
-        count = 0
-        for obj in self.objects:
-            p, c, e = obj._read_points_data() or ([], [], [])
-            positions += p
-            colors += c
-            elements += (array(e) + count).tolist()
-            count += len(p)
-
-        return positions, colors, elements
-
-    def _read_lines_data(self) -> ShaderDataType:
-        positions = []
-        colors = []
-        elements = []
-        count = 0
-        for obj in self.objects:
-            p, c, e = obj._read_lines_data() or ([], [], [])
-            positions += p
-            colors += c
-            elements += (array(e) + count).tolist()
-            count += len(p)
-
-        return positions, colors, elements
-
-    def _read_frontfaces_data(self) -> ShaderDataType:
-        positions = []
-        colors = []
-        elements = []
-        count = 0
-        for obj in self.objects:
-            p, c, e = obj._read_frontfaces_data() or ([], [], [])
-            positions += p
-            colors += c
-            elements += (np.array(e) + count).tolist()
-            count += len(p)
-
-        return positions, colors, elements
-
-    def _read_backfaces_data(self) -> ShaderDataType:
-        positions = []
-        colors = []
-        elements = []
-        count = 0
-        for obj in self.objects:
-            p, c, e = obj._read_backfaces_data() or ([], [], [])
-            positions += p
-            colors += c
-            elements += (np.array(e) + count).tolist()
-            count += len(p)
-
-        return positions, colors, elements
+def _add_collection(
+    scene: "Scene",
+    collection: Collection,
+    parent: "SceneObject | SceneNode | None",
+    options: dict[str, Any],
+) -> "Group":
+    """Expand the shortcut into a group and its individually bound children."""
+    child_options = dict(options)
+    name = child_options.pop("name", None) or collection.name or "Collection"
+    group_options = {"transformation": child_options.pop("transformation", None)}
+    group_options.update({field: child_options[field] for field in ("show", "color", "opacity") if child_options.get(field) is not None})
+    group = scene.add_group(name=name, parent=parent, **group_options)
+    try:
+        for item in collection.items:
+            scene.add(item, parent=group, **child_options)
+    except Exception:
+        scene.remove(group)
+        raise
+    return group

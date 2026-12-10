@@ -1,17 +1,17 @@
 from compas.colors import Color
 from compas.geometry import Point
 from compas_viewer import Viewer
-from compas_viewer.scene import PointObject
 
-viewer = Viewer()
-obj: PointObject = viewer.scene.add(Point(0, 0, 0), show_points=True, pointcolor=Color.red(), pointsize=10)  # type: ignore
+viewer = Viewer(_standalone_viewport=True)
+point = Point(0, 0, 0)
+sceneobject = viewer.scene.add(point, show_points=True, pointcolor=Color.red(), pointsize=10)
 
 
 @viewer.on(interval=1000)
-def movepoint(frame):
+def move_point(frame: int) -> None:
     print("frame", frame)
-    obj.geometry.x += 0.1
-    obj.update(update_data=True)
+    point.x += 0.1
+    viewer.refresh_geometry((sceneobject,))
 
 
 viewer.show()

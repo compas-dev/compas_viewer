@@ -1,8 +1,8 @@
 # COMPAS VIEWER
 
-A standalone, high-performance 3D viewer for COMPAS 2.0, built with PySide6 and OpenGL.
+A standalone, high-performance 3D viewer for COMPAS 3, built with PySide6 and OpenGL.
 
-[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](https://github.com/compas-dev/compas_viewer)
+[![PyPI version](https://img.shields.io/pypi/v/compas_viewer.svg)](https://pypi.org/project/compas_viewer/)
 [![Documentation](https://img.shields.io/badge/docs-compas.dev-green.svg)](https://compas.dev/compas_viewer/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -42,22 +42,22 @@ More information is available in the docs: <https://compas.dev/compas_viewer/>
 ## Installation
 
 ### Requirements
-- Python >= 3.9
-- COMPAS >= 2.2.0
+- Python >= 3.12
+- COMPAS >= 3.0
 
 ### Quick Install
 ```bash
-pip install compas_viewer
+python -m pip install compas_viewer
 ```
 
 ### Development Install
 ```bash
 git clone https://github.com/compas-dev/compas_viewer.git
 cd compas_viewer
-pip install -e .
+uv sync --locked --group dev --group docs
 ```
 
-See the [Getting Started](https://compas.dev/compas_viewer/latest/installation.html) instructions in the docs for detailed installation guidelines.
+See the [Getting Started](https://compas.dev/compas_viewer/latest/installation/) instructions in the docs for detailed installation guidelines.
 
 ## Quick Start
 
@@ -66,18 +66,82 @@ See the [Getting Started](https://compas.dev/compas_viewer/latest/installation.h
 from compas_viewer import Viewer
 from compas.geometry import Box, Sphere
 
-# Create viewer
 viewer = Viewer()
 
-# Add geometry
 box = Box(1, 2, 3)
 sphere = Sphere(0.5)
 
 viewer.scene.add(box, name="My Box")
 viewer.scene.add(sphere, name="My Sphere")
 
-# Show viewer
 viewer.show()
+```
+
+To generate an image without opening the interactive viewer or entering the Qt
+event loop, use `save_image` instead:
+
+```python
+from compas.geometry import Sphere
+from compas_viewer import Viewer
+
+viewer = Viewer()
+viewer.scene.add(Sphere(1.0))
+viewer.save_image("sphere.png", width=1600, height=900, zoom_extents=True)
+```
+
+Animations can be recorded with deterministic frame updates and presets for
+common output targets:
+
+```python
+def orbit(frame):
+    viewer.renderer.camera.rotation.z = frame * 0.05
+
+
+viewer.record_animation(
+    "orbit.gif",
+    update=orbit,
+    frames=120,
+    preset="documentation",  # preview, documentation, or presentation
+    zoom_extents=True,
+)
+```
+
+The presets provide the following defaults:
+
+| Preset | Resolution | FPS | Intended use |
+| --- | --- | ---: | --- |
+| `preview` | 640 × 360 | 15 | Fast iteration and small files |
+| `documentation` | 960 × 540 | 24 | Documentation and web pages |
+| `presentation` | 1280 × 720 | 30 | Slides and high-quality demos |
+
+Pass `width`, `height`, or `fps` to override individual preset values. GIF and
+animated WebP output are supported.
+
+Backend-neutral COMPAS annotations remain legible as the camera changes and can
+be shared with other scene consumers:
+
+```python
+from compas.scene import ArrowAnnotation
+from compas.scene import DistanceDimension
+from compas.scene import PointAnchor
+from compas.scene import TextAnnotation
+
+viewer.scene.add(ArrowAnnotation((0, 0, 0), (1, 1, 0)))
+viewer.scene.add(
+    TextAnnotation(
+        "Resultant force",
+        anchor=(1, 1, 0),
+        horizontal_alignment="center",
+    )
+)
+viewer.scene.add(
+    DistanceDimension(
+        PointAnchor((0, 0, 0)),
+        PointAnchor((1, 1, 0)),
+        unit="m",
+        precision=2,
+    )
+)
 ```
 
 ### Command Line Usage
@@ -90,6 +154,9 @@ python -m compas_viewer -f path/to/geometry.json
 
 # Launch with multiple files from a directory
 python -m compas_viewer --files path/to/directory/
+
+# Render without opening the interactive viewer
+python -m compas_viewer -f geometry.json -o geometry.png --width 1600 --height 900 --zoom-extents
 ```
 
 ### Dynamic Animations
@@ -100,10 +167,12 @@ from compas.geometry import Box, Translation
 viewer = Viewer()
 box = viewer.scene.add(Box(1, 1, 1))
 
+
 @viewer.on(interval=50)  # Update every 50ms
 def animate(frame):
     T = Translation.from_vector([0.01 * frame, 0, 0])
     box.transformation = T
+
 
 viewer.show()
 ```
@@ -117,15 +186,16 @@ viewer.show()
 | Zoom | Mouse wheel |
 | Select object | Left-click |
 | Select multiple | Left-click + shift + drag |
+| Deselect all | Escape |
 | Delete selected | Delete key |
 | Zoom to selected | F key (with selection) |
 | Zoom to All | F key (without selection) |
 
 ## Documentation
 
-- **[Tutorial](https://compas.dev/compas_viewer/latest/tutorial.html)**: Basic concepts, configuration, and software architecture
-- **[Examples](https://compas.dev/compas_viewer/latest/examples.html)**: Comprehensive examples covering all features
-- **[API Reference](https://compas.dev/compas_viewer/latest/api.html)**: Complete API documentation
+- **[Tutorial](https://compas.dev/compas_viewer/latest/tutorial/)**: Basic concepts, configuration, and software architecture
+- **[Examples](https://compas.dev/compas_viewer/latest/examples/)**: Comprehensive examples covering all features
+- **[API Reference](https://compas.dev/compas_viewer/latest/api/)**: Complete API documentation
 
 ## Contributing
 
@@ -140,7 +210,7 @@ We welcome contributions! Please see our [Contributing Guidelines](CONTRIBUTING.
 - **[PySide6](https://pypi.org/project/PySide6/)**: Qt6 bindings for Python
 - **[PyOpenGL](https://pypi.org/project/PyOpenGL/)**: OpenGL bindings for Python
 - **[freetype-py](https://pypi.org/project/freetype-py/)**: Font rendering
-- **[COMPAS](https://compas.dev/)**: COMPAS framework (>= 2.2.0)
+- **[COMPAS](https://compas.dev/)**: COMPAS framework (>= 3.0)
 
 ## License
 
