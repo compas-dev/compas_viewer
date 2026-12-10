@@ -1,0 +1,4268 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://compas.dev/compas_viewer/3.0.0/user-guide/">
+      
+      
+        <link rel="prev" href="../tutorial/">
+      
+      
+        <link rel="next" href="../developer-guide/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>User Guide - COMPAS Viewer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#user-guide" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="COMPAS Viewer" class="md-header__button md-logo" aria-label="COMPAS Viewer" data-md-component="logo">
+      
+  <img src="../assets/logos/compas_icon_white.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            COMPAS Viewer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              User Guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/compas-dev/compas_viewer/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    compas-dev/compas_viewer
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../installation/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../examples/" class="md-tabs__link">
+          
+  
+  
+  Examples
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../acknowledgements/" class="md-tabs__link">
+          
+  
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="COMPAS Viewer" class="md-nav__button md-logo" aria-label="COMPAS Viewer" data-md-component="logo">
+      
+  <img src="../assets/logos/compas_icon_white.png" alt="logo">
+
+    </a>
+    COMPAS Viewer
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/compas-dev/compas_viewer/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    compas-dev/compas_viewer
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hello-world/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hello World
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-viewer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a viewer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#understand-the-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Understand the interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#navigate-the-viewport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Navigate the viewport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-objects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Select objects
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-with-the-scene-tree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Work with the scene tree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transform-objects-and-undo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transform objects and undo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#save-and-restore-scenes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Save and restore scenes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-and-edit-objects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect and edit objects
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Inspect and edit objects">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#point-curve-and-frame-settings-in-the-opt-in-viewport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Point, curve, and Frame settings in the opt-in viewport
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#edit-datastructure-element-attributes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Edit datastructure element attributes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-geometry-from-the-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add geometry from the UI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measure-distances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measure distances
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-area-and-volume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect area and volume
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-appearance-and-display-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change appearance and display settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configure-the-viewer-in-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure the viewer in Python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#load-save-and-capture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Load, save, and capture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#record-an-animation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Record an animation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-annotations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add annotations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building-docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Examples
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Objects
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Objects
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/additional_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Additional Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/arrows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arrows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/buffer_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Buffer Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/brep/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Breps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/geometries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/lines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/mesh_display/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mesh Display
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/nurbs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NURBS Surface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/pointcloud/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Point Clouds
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/points/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Points
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/polyline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polylines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/text_annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Text Annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/vector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Scenes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/collections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serialization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/dynamic_scene/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic Changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Colors
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Colors
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/blending/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Blending
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/colors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Colors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/vertex_colors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vertex Colors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Dynamic
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/dynamic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic Objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/dynamic_mesh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic Meshes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/orbiting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Orbiting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/shared_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/transform/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transformations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_6" id="__nav_4_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UI
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    UI
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/sidedock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Side-dock Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/viewer_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Viewer Settings and Content Domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/camera/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/object_inspection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object and Data Inspection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/measurements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distance Measurements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/overlays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scale and Legend Overlays
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_7" id="__nav_4_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/configuration/window/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Viewer Window
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compas_viewer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.components/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Components
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.forms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.renderer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renderer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.scene/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scene
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../acknowledgements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Acknowledgements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-viewer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Create a viewer
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#understand-the-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Understand the interface
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#navigate-the-viewport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Navigate the viewport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#select-objects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Select objects
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-with-the-scene-tree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Work with the scene tree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transform-objects-and-undo" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transform objects and undo
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#save-and-restore-scenes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Save and restore scenes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-and-edit-objects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect and edit objects
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Inspect and edit objects">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#point-curve-and-frame-settings-in-the-opt-in-viewport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Point, curve, and Frame settings in the opt-in viewport
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#edit-datastructure-element-attributes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Edit datastructure element attributes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-geometry-from-the-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add geometry from the UI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measure-distances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measure distances
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-area-and-volume" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect area and volume
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-appearance-and-display-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change appearance and display settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configure-the-viewer-in-python" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configure the viewer in Python
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#load-save-and-capture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Load, save, and capture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#record-an-animation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Record an animation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-annotations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add annotations
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="user-guide">User Guide<a class="headerlink" href="#user-guide" title="Permanent link">&para;</a></h1>
+<p>This guide explains how to create, inspect, navigate, edit, and export a COMPAS Viewer scene. It is intended for people using the viewer interactively or from a Python script. For extending the viewer itself, see the <a href="../developer-guide/">developer guide</a>.</p>
+<h2 id="create-a-viewer">Create a viewer<a class="headerlink" href="#create-a-viewer" title="Permanent link">&para;</a></h2>
+<p>Install the package in a Python 3.12 or newer environment:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>compas_viewer
+</code></pre></div>
+<p>Create a viewer, add COMPAS objects to its scene, and open the interactive window:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">Color</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Box</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Point</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sphere</span>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">()</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="mf">2.0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Building volume"</span><span class="p">)</span>
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Sphere</span><span class="p">(</span><span class="mf">0.5</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Reference sphere"</span><span class="p">,</span> <span class="n">facecolor</span><span class="o">=</span><span class="n">Color</span><span class="p">(</span><span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">))</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Point</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Survey point"</span><span class="p">,</span> <span class="n">pointsize</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="n">viewer</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+<p><code>viewer.scene.add(...)</code> returns the scene object that represents the supplied data. Keep that reference when you want to change its display or transformation later.</p>
+<h2 id="understand-the-interface">Understand the interface<a class="headerlink" href="#understand-the-interface" title="Permanent link">&para;</a></h2>
+<p>The main window consists of:</p>
+<ul>
+<li>A 3D viewport for navigation and selection.</li>
+<li>A <strong>Scene</strong> sidebar tab with the spatial hierarchy and details for the
+  selected spatial object.</li>
+<li>A <strong>Data</strong> sidebar tab with one row per distinct data item referenced by the
+  scene or its annotations.</li>
+<li>An <strong>Annotations</strong> sidebar tab with the ordered annotation list and details
+  for the selected annotation.</li>
+<li>A modeless <strong>Viewer Settings</strong> window with Camera, Display, and Grid and
+  Units sections, opened through <strong>View → Viewer Settings…</strong>.</li>
+<li>A visible toolbar with zoom, capture, and measurement controls.</li>
+<li>A grouped <strong>View</strong> control over the top-right of the viewport for standard
+  views and render modes.</li>
+<li>Menus for creating Scene geometry, selecting objects, changing the view, and loading or saving scenes.</li>
+</ul>
+<p>The sidebar and toolbar are visible by default. Use <strong>View → Sidebar</strong> or
+<strong>View → Toolbar</strong> to hide or restore them. Viewer Settings starts hidden;
+opening it again raises the same window rather than creating another one.</p>
+<h2 id="navigate-the-viewport">Navigate the viewport<a class="headerlink" href="#navigate-the-viewport" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rotate</td>
+<td>Right-drag</td>
+</tr>
+<tr>
+<td>Pan</td>
+<td>Shift + right-drag</td>
+</tr>
+<tr>
+<td>Zoom</td>
+<td>Mouse wheel</td>
+</tr>
+<tr>
+<td>Zoom extents</td>
+<td>Toolbar <strong>Zoom Extents</strong>, <code>H</code>, or <strong>View → Zoom Extents</strong></td>
+</tr>
+<tr>
+<td>Zoom selected</td>
+<td>Toolbar <strong>Zoom Selected</strong>, <code>F</code>, or <strong>View → Zoom Selected</strong></td>
+</tr>
+<tr>
+<td>Set a standard view</td>
+<td>The viewport <strong>View</strong> menu's View group; or <strong>View → Set Current View</strong></td>
+</tr>
+<tr>
+<td>Set the render mode</td>
+<td>The viewport <strong>View</strong> menu's View Mode group; or <strong>View → Set Render Mode</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Zoom extents frames all visible objects. Zoom selected frames only the current selection.
+The grouped viewport menu keeps Perspective, Top, Front, Right, and Ortho
+under <strong>View</strong>, and Shaded, Lighted, Ghosted, and Wireframe under <strong>View
+Mode</strong>. Each group shows its current checked choice. Closing the menu returns
+focus to the viewport, so orbit, pan, zoom, and renderer shortcuts remain
+immediately available.</p>
+<h2 id="select-objects">Select objects<a class="headerlink" href="#select-objects" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Input</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Replace the selection</td>
+<td>Left-click an object</td>
+</tr>
+<tr>
+<td>Add an object to the selection</td>
+<td>Ctrl + left-click</td>
+</tr>
+<tr>
+<td>Clear spatial and annotation selection</td>
+<td>Click empty viewport background or press <code>Escape</code></td>
+</tr>
+<tr>
+<td>Delete the active domain's selection</td>
+<td><code>Delete</code> or <strong>Edit → Delete Selected</strong></td>
+</tr>
+<tr>
+<td>Rectangular selection</td>
+<td>Shift + left-drag</td>
+</tr>
+</tbody>
+</table>
+<p>When no measurement tool is active, an unmodified click on empty viewport
+background clears both spatial and annotation selection. Ctrl-clicking empty
+background leaves both selections unchanged. If a measurement is active,
+<code>Escape</code> cancels the measurement first and leaves selection unchanged; press it
+again to clear both selections.</p>
+<p>Rectangular selection is directional:</p>
+<ul>
+<li>Drag from left to right to select only objects fully contained by the rectangle.</li>
+<li>Drag from right to left to select every object intersecting the rectangle.</li>
+</ul>
+<p>When adding a Point or Pointcloud directly to a Core Scene, pass
+<code>show_points=True</code> to display it in the opt-in viewport. Clicking a visible
+glyph selects its Scene object. Two Scene objects that share one Pointcloud
+can be picked independently.</p>
+<p>The <strong>Select</strong> menu also provides Select All, Select Inverted, and selection by object type, display color, or name. <strong>Isolate Selected</strong> hides everything else and frames the selected objects. <strong>Show All</strong> restores all scene objects.</p>
+<p>Scripts can use the same ordered selection as the viewport and scene tree:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">box</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="mf">2.0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Box"</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">sphere</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Sphere</span><span class="p">(</span><span class="mf">1.0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Sphere"</span><span class="p">)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">replace</span><span class="p">((</span><span class="n">box</span><span class="p">,</span> <span class="n">sphere</span><span class="p">))</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">box</span><span class="p">)</span>
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="nb">print</span><span class="p">(</span><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">objects</span><span class="p">)</span>
+</code></pre></div>
+<p>The selection also provides <code>add</code>, <code>toggle</code>, and <code>clear</code>. Every selected object
+must belong to the Viewer's current scene. Replacing the scene or removing an
+object removes the corresponding transient selection; saved scenes do not
+contain selection state.</p>
+<p>Spatial and annotation selections are independent and may both contain values.
+Changing sidebar tabs preserves both selections. Picking in the viewport or
+Scene tree changes only spatial selection; selecting an entry in Annotations
+changes only annotation selection.</p>
+<p>The <strong>Data</strong> tab is a flat, read-only view of the current scene's referenced
+items. Shared items appear once with their number of references; unresolved
+references remain visible without being loaded. Select a row and use
+<strong>Details</strong> to inspect its GUID, binding status, referrers, and safe public
+constructor parameters. Every Core <code>Datastructure</code> also exposes its ordered
+general <code>attributes</code> mapping. Mesh and Graph additionally provide lazy
+read-only component tables: Mesh uses Vertices, Edges, and Faces; Graph uses
+Nodes and Edges. Component columns come only from declared default mappings and
+display effective defaults and local overrides. Sparse undeclared attributes
+are omitted. Data-row selection is temporary and independent from Scene and
+Annotations selection. The dialog does not load, resolve, edit, delete, or take
+ownership of an item.</p>
+<p>Delete follows the active interaction domain and never removes both selections.
+Focus in the Scene tree or viewport removes spatial objects; focus in the
+annotation list or details removes annotations. Menu activation follows the
+active sidebar tab. Data owns no deletion domain, and text or numeric editors
+retain their local Delete behavior.</p>
+<p>Deleting a selected group removes its complete scene subtree but does not
+delete the independently owned geometry or data. Deletion is not part of the
+transform-only undo history and clears that history. Associative dimensions
+that reference a removed object remain in the scene and become unresolved;
+they are not silently converted or deleted.</p>
+<h2 id="work-with-the-scene-tree">Work with the scene tree<a class="headerlink" href="#work-with-the-scene-tree" title="Permanent link">&para;</a></h2>
+<p>The scene tree in the <strong>Scene</strong> tab mirrors parent-child relationships in the
+scene. The detail area below it shows controls for the selected spatial object.
+Drag the Scene splitter to resize the hierarchy and detail areas; this does not
+resize the independent Annotations splitter. The details area no longer keeps
+a large inline description open. Select one or more objects and choose
+<strong>Details</strong> for a read-only modal snapshot of names, types, visibility, and
+available represented-object parameters. For a single object, the snapshot is
+ordered as Identity, General Scene State, Type-Specific Scene State, and
+Represented Item Parameters. Type-specific entries come only from that concrete
+scene-object type's declared state and use stable <code>namespace.field</code> labels;
+the dialog does not discover arbitrary properties or invoke setters. Multiple
+selection retains the compact count, represented types, and names summary.
+Editable controls remain in the sidebar, and Details is disabled when nothing
+is selected. Parametric
+representations expose <strong>U Resolution</strong> and, where used, <strong>V Resolution</strong> in
+this area: cones and cylinders use U; spheres, tori, and capsules use U and V;
+parametric surfaces use both; boxes and unrecognized shapes expose neither.
+Shape resolution is at least 3, surface resolution is at least 1, and capsule
+V resolution is at least 4 and even. Rejected edits restore the previous value.
+For shapes and surfaces, the line controls are labelled <strong>Show wireframe</strong>,
+<strong>Wireframe color</strong>, and <strong>Wireframe width</strong>; meshes and graphs continue to use
+edge terminology. Toggling these display settings does not regenerate the
+parametric representation, including at high resolution.
+Create explicit groups when related objects should appear under a shared node:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Point</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">()</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">group</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add_group</span><span class="p">(</span><span class="s2">"Supports"</span><span class="p">)</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">xyz</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">([(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">0</span><span class="p">)]):</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Point</span><span class="p">(</span><span class="n">xyz</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">xyz</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">xyz</span><span class="p">[</span><span class="mi">2</span><span class="p">]),</span> <span class="n">parent</span><span class="o">=</span><span class="n">group</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="sa">f</span><span class="s2">"Support </span><span class="si">{</span><span class="n">index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>
+<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="n">viewer</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+<p>The Show column changes an object's visibility without removing it. Selection in the tree and selection in the viewport remain synchronized.</p>
+<p>To control sampling explicitly for a circle or another curve that provides
+<code>to_polyline</code>, add the sampled polyline. For example,
+<code>viewer.scene.add(Circle(1.0).to_polyline(n=32))</code> draws a 32-segment polyline.</p>
+<h2 id="transform-objects-and-undo">Transform objects and undo<a class="headerlink" href="#transform-objects-and-undo" title="Permanent link">&para;</a></h2>
+<p>Use <code>transform_objects</code> when a script, command, or interactive tool should move
+one or more scene objects and make that change reversible:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Box</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Translation</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">()</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="n">first</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="mf">1.0</span><span class="p">))</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="n">second</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>    <span class="n">Box</span><span class="p">(</span><span class="mf">1.0</span><span class="p">),</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>    <span class="n">transformation</span><span class="o">=</span><span class="n">Translation</span><span class="o">.</span><span class="n">from_vector</span><span class="p">([</span><span class="mf">3.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]),</span>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="p">)</span>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="n">viewer</span><span class="o">.</span><span class="n">transform_objects</span><span class="p">(</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="p">(</span><span class="n">first</span><span class="p">,</span> <span class="n">second</span><span class="p">),</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>    <span class="n">Translation</span><span class="o">.</span><span class="n">from_vector</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">]),</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="p">)</span>
+<a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="n">viewer</span><span class="o">.</span><span class="n">undo</span><span class="p">()</span>
+<a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="n">viewer</span><span class="o">.</span><span class="n">redo</span><span class="p">()</span>
+</code></pre></div>
+<p>The transformation is a world-space delta applied to every object's original
+world transformation. The Viewer converts each result back to a local
+transformation through its parent. Every target must belong to the current
+scene. An operation containing both an ancestor and its descendant is rejected,
+and any invalid target leaves all objects unchanged. Only <code>space="world"</code> is
+currently supported.</p>
+<p>Use <code>viewer.set_mesh_vertex_position(mesh_object, vertex_key, position)</code> to
+move one vertex reversibly. Pass the position in the mesh's local coordinates.
+Viewer refreshes the mesh and its associative dimensions, including Scene
+objects that share the same mesh.</p>
+<p>Object transforms and vertex moves share one edit history. A new edit after
+Undo clears the Redo history. <strong>Edit → Undo</strong> and <strong>Edit → Redo</strong> use the same
+history as the programmatic methods. In an opt-in Viewer Scene document,
+<strong>Add Revision</strong> captures the current state. <strong>Save Scene</strong> writes the working
+draft and the revisions already captured.</p>
+<p>Use the matching refresh operation after direct edits to an object, its data,
+or the scene tree.</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>Operation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Coordinates, topology, or represented geometry</td>
+<td><code>viewer.refresh_geometry(objects)</code></td>
+</tr>
+<tr>
+<td>Colors, visibility, opacity, or display sizes</td>
+<td><code>viewer.refresh_appearance(objects)</code></td>
+</tr>
+<tr>
+<td>Direct local or world transformation assignment</td>
+<td><code>viewer.refresh_transform(objects)</code></td>
+</tr>
+<tr>
+<td>Direct tree edits or hierarchy changes to a supplied Core Scene</td>
+<td><code>viewer.refresh_hierarchy()</code></td>
+</tr>
+</tbody>
+</table>
+<p>Omit <code>objects</code> to refresh every object in the current scene. Transform refresh
+updates transformation data and world bounds without rebuilding geometry.
+Transform and hierarchy refresh clear Viewer edit history. Geometry and
+appearance refresh preserve it.</p>
+<p><code>@viewer.on(interval=..., frames=...)</code> runs live updates in the displayed
+viewport. Access its camera through <code>viewer.camera</code>. Use the matching refresh
+above when a callback edits data or Scene object settings. Object Settings
+remains editable during geometry refreshes. Scripts that use <code>viewer.renderer</code>
+for camera, view mode, render mode, or repainting can use the same calls in
+either viewport.</p>
+<h2 id="save-and-restore-scenes">Save and restore scenes<a class="headerlink" href="#save-and-restore-scenes" title="Permanent link">&para;</a></h2>
+<p>A serialized scene contains the hierarchy, references to COMPAS data by GUID,
+and durable presentation state. It does not embed the referenced geometry or
+data structures. Save those objects separately when they must be restored with
+the scene.</p>
+<p>After loading, the scene nodes are available for inspection without the data.
+Bind the independently loaded objects with <code>scene.bind(...)</code> or
+<code>scene.bind_many(...)</code>, then assign the scene to the Viewer. The stable scene
+objects keep their identity; the Viewer creates transient render state only
+when it prepares or draws the scene. Accessing an unresolved item or drawing
+before all referenced items are bound raises <code>SceneItemNotBoundError</code>.</p>
+<p>Durable Viewer state includes transformations, visibility, colors, display
+sizes, resolution, and mesh display flags. Selection, instance-picking colors,
+GPU buffers, and renderer caches belong to the live Viewer session and are not
+serialized. See the <a href="../examples/scene/serialization/">scene serialization example</a>
+for the complete step-by-step script.</p>
+<p>Use <code>viewer.scene</code> to populate the scene before calling <code>viewer.show()</code>. In the
+opt-in viewport, the working scene batches additions and removals made while
+the Viewer is running. The drawing and sidebar update when control returns to
+Qt. This applies to new working scenes and scenes opened through Viewer.
+<code>viewer.refresh_hierarchy()</code> updates the view immediately when needed and
+handles direct reparenting through the Core tree.</p>
+<p>The working scene accepts existing Viewer <code>add()</code> options such as
+<code>show_lines</code> and <code>linecolor</code> on a Mesh, as well as Core fields such as
+<code>show_edges</code> and <code>edgecolor</code>. An explicit Core field takes precedence when
+both are supplied.</p>
+<p>On the first <strong>File → Save Scene</strong>, choose a new directory with a <code>.scene</code>
+suffix. Viewer writes the Scene entry file and its referenced data there.
+Use <strong>File → Open Scene</strong> and select the directory’s <code>scene.json</code> to reopen
+the document. Keep the whole <code>.scene</code> directory together when moving it.</p>
+<p><strong>File → Revision History</strong> is available as soon as the Scene opens. A new
+document begins with a <strong>Baseline</strong> and an editable <strong>Working Draft</strong>. Choose
+<strong>File → Add Revision</strong> to capture the draft before or after choosing a save
+location. In Revision History, select a recorded revision and choose <strong>Switch</strong>
+to inspect it. The revision opens read-only. Use <strong>Return to Working Draft</strong>
+in the sidebar or File menu to resume editing, including object colors.</p>
+<p><strong>Save Scene</strong> writes the draft together with its recorded history. While
+browsing a revision, the same action is labeled <strong>Save Working Draft</strong> and
+keeps the revision on screen. The list of revisions changes through <strong>Add
+Revision</strong>. Reopening older Scene documents also shows their previously saved
+revisions.</p>
+<p>The opt-in Core Scene viewport displays a Box using its flat faces and
+boundary edges. After reopening a saved Scene document, clicking the Box
+selects its restored Scene object, which still references the Core Box.</p>
+<p>Polygon, PlanarRegion, and Polyhedron display triangulated faces with their
+source edges and vertices. A PlanarRegion keeps its holes open, and
+<strong>Show lines</strong> traces the outside boundary and each hole boundary.</p>
+<p>New Spheres in the opt-in viewport start with faces visible. <strong>Show wireframe</strong>
+exposes the tessellation, and <strong>Lighted</strong> uses normals from the analytic
+sphere. <strong>U Resolution</strong> and <strong>V Resolution</strong> control the displayed mesh.</p>
+<p>Indexed <code>BufferGeometry</code> draws its supplied point, edge, and triangle channels
+with their vertex colors. Clicking one of these channels selects its owning
+Scene object.</p>
+<p>Frame displays colored axes at its Scene object's size. Turn on <strong>Show point</strong>
+to mark the Frame origin. Visible point markers cover their connected line
+ends within the same object. Other objects can still occlude the marker.
+Plane displays a square and normal at its Scene object's size. Vector displays
+an arrow from its Scene object's anchor, with a flat head that faces the camera
+and a base 60% as wide as its displayed height. Click a visible part of any
+of these objects to select its Scene entry.</p>
+<p>The viewport draws a Circle's outline with <code>Circle.to_polyline()</code> and shows
+its center marker when <strong>Show points</strong> is enabled. Clicking the outline or
+visible center selects the Scene object bound to the Circle. The sampled
+outline vertices are excluded from measurement snapping.</p>
+<p>For Parabola and Hyperbola the viewport samples the native parameter interval
+<code>[-1, 1]</code>. <strong>Show points</strong> marks the two ends of the displayed span.</p>
+<p>VolMesh uses the Scene object's vertex, edge, face, and cell selections.
+A shared interface is drawn once, even when both adjacent cells are selected.
+An explicitly selected face uses its face color when a selected cell also
+contributes that face.</p>
+<p>For a BRep in the opt-in viewport, <strong>Show edges</strong> draws its boundary edges,
+including inner trim loops. <strong>Show vertices</strong> marks its topological vertices.
+Clicking either overlay selects the owning BRep in the Scene tree. Both
+overlays start off each time you open a scene.</p>
+<h2 id="inspect-and-edit-objects">Inspect and edit objects<a class="headerlink" href="#inspect-and-edit-objects" title="Permanent link">&para;</a></h2>
+<p>Select an object and open the <strong>Object</strong> tab to see:</p>
+<ul>
+<li>The scene-object name and type.</li>
+<li>Visibility and primitive display settings.</li>
+<li>Point, line, and face colors where supported.</li>
+<li>Point size, line width, and opacity.</li>
+<li>Constructor parameters detected on the underlying COMPAS data object.</li>
+</ul>
+<p>The inspector groups the applicable controls under <strong>Visibility</strong>, <strong>Colors</strong>,
+<strong>Sizes</strong>, and <strong>Resolution</strong>. Each object shows the sections it supports.</p>
+<p>Scene-object settings affect presentation. To edit the underlying geometry or data, select exactly one object and choose <strong>Edit → Modify Parameters…</strong>. The parameter form currently supports writable scalar values: booleans, integers, floating-point values, and strings. Applying a change regenerates the render data and bounding box.</p>
+<p>Complex parameters such as frames and collections are displayed as information but are not yet editable through the generic parameter form. Modify those objects in Python and call <code>refresh_geometry</code> for the affected scene objects when needed.</p>
+<p>For a Mesh, <strong>Use vertex colors</strong> in Object Settings colors the faces from
+the Scene object's vertex colors. Turn it off to use the face colors again.
+Both color assignments and the toggle are saved with the Scene object.</p>
+<h3 id="point-curve-and-frame-settings-in-the-opt-in-viewport">Point, curve, and Frame settings in the opt-in viewport<a class="headerlink" href="#point-curve-and-frame-settings-in-the-opt-in-viewport" title="Permanent link">&para;</a></h3>
+<p>These controls edit the selected Core Scene object. <strong>Visible</strong> hides or
+shows the whole object. The Scene document saves its visibility, channel
+toggles, colors, and sizes. A hidden object can be selected in the Scene tree
+and shown again after reopening the current document.</p>
+<table>
+<thead>
+<tr>
+<th>Object</th>
+<th>Presentation controls</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Point and Pointcloud</td>
+<td><strong>Visible</strong> controls the whole object. Point color, size, and opacity control its appearance.</td>
+</tr>
+<tr>
+<td>Curve, Line, Polyline</td>
+<td>Stroke visibility, color, and width, plus independent point markers. Markers show centers, ends, or vertices according to the curve type.</td>
+</tr>
+<tr>
+<td>Frame</td>
+<td>Axis visibility, width, and length, plus independent origin visibility, color, and size. Axis colors indicate their RGB directions.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Scene → Add</strong> starts Point markers and curve strokes on, Frame axes on,
+and curve markers and Frame origins off. New point and stroke colors use the
+active Viewer theme at creation. Saved colors remain part of the Scene.</p>
+<h2 id="edit-datastructure-element-attributes">Edit datastructure element attributes<a class="headerlink" href="#edit-datastructure-element-attributes" title="Permanent link">&para;</a></h2>
+<p>Select one mesh or graph and open the <strong>Attributes</strong> tab. The Viewer creates a
+separate table for each element domain that declares default attributes:</p>
+<ul>
+<li>Mesh vertices, edges, and faces.</li>
+<li>Graph nodes and edges.</li>
+</ul>
+<p>The first column contains the element key. The remaining columns follow the
+insertion order of the corresponding <code>default_*_attributes</code> dictionary. Values
+are fetched as the table displays them, so the Viewer does not create a widget
+for every cell or copy the complete attribute data.</p>
+<p>Boolean, integer, floating-point, and text defaults define editable columns.
+Columns with <code>None</code> or structured defaults remain visible and read-only. Select
+one or more editable cells and choose <strong>Reset to default</strong> to remove their
+explicit overrides and expose the effective default values again.</p>
+<p>Only attributes declared in the default dictionaries appear. Sparse attributes
+that exist on individual elements, the default dictionaries themselves, batch
+paste, and synchronized viewport element selection are outside the initial
+table contract. Attribute-table edits do not enter the Viewer's transform-only
+undo history. Successful edits rebuild the selected object's render data and
+refresh the Viewer.</p>
+<h2 id="add-geometry-from-the-ui">Add geometry from the UI<a class="headerlink" href="#add-geometry-from-the-ui" title="Permanent link">&para;</a></h2>
+<p><strong>Scene → Add</strong> creates commonly used defaults:</p>
+<ul>
+<li>Primitives: Point, Line, Frame, and Plane.</li>
+<li>Curves: Polyline, Polygon, Circle, and Ellipse.</li>
+<li>Surfaces: quad and saddle surfaces.</li>
+<li>Shapes: Box, Sphere, Cylinder, Cone, Capsule, and Torus.</li>
+</ul>
+<p>The new object becomes the current selection and is framed automatically.</p>
+<h2 id="measure-distances">Measure distances<a class="headerlink" href="#measure-distances" title="Permanent link">&para;</a></h2>
+<p>Use the <strong>Measure</strong> menu to start one of three one-shot interactions:</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Inspect Distance</strong></td>
+<td>Keeps a transient distance in the Viewer without changing the scene or selection.</td>
+</tr>
+<tr>
+<td><strong>Add Fixed Distance Dimension</strong></td>
+<td>Adds a persistent dimension containing two copied world-coordinate points.</td>
+</tr>
+<tr>
+<td><strong>Add Associative Distance Dimension</strong></td>
+<td>Adds a persistent dimension linked to supported scene components.</td>
+</tr>
+</tbody>
+</table>
+<p>Move the pointer over an object, then left-click two anchors. While a
+measurement is active, hovering a Point, Mesh, or Graph displays all of that
+object's discrete point snaps: the Point itself, Mesh vertices, or Graph nodes.
+The available points are bright hollow square guidance markers. Only the
+distinct filled winner inside the snapping radius and accepted by the depth
+test can be selected. The guidance markers are not independently tested for
+occlusion. During measurement, Mesh vertices use a measurement-only point
+footprint in the acquisition pass, including when ordinary vertex glyphs are
+hidden. This footprint never appears in normal rendering. Winner visibility
+therefore avoids unreliable single-pixel depth comparisons at receding
+vertices without admitting background pixels or other objects.</p>
+<p>After the first anchor is selected, its marker remains visible while the
+available-point palette follows the next hovered object. Moving to the
+background hides the palette. The live segment and formatted distance appear
+when a second valid winner is available. The 18-logical-pixel acquisition
+radius provides a pronounced but deterministic lock to the nearest eligible
+point.</p>
+<p>The existing renderer offers discrete guidance for Point objects, Mesh vertices,
+and Graph nodes. A Mesh may expose all vertices as measurement guides while its
+ordinary vertex glyphs are off, provided a face or edge representation keeps
+the Mesh visibly represented. Hidden objects and Meshes with no visible
+representation remain excluded. Lines, edges, faces, and surfaces are not
+themselves candidates. A miss creates no anchor rather than silently accepting
+unmarked geometry.</p>
+<p>In the opt-in Core Scene viewport, hovering a Line also shows its two
+endpoints, and hovering a Polyline shows its defining vertices. While
+the object's lines or point glyphs are visible, a measurement-only
+footprint supplies depth samples for the winner. Inspection and fixed
+dimensions accept both types of snap. Associative dimensions can link to
+either Line endpoint.
+Polyline vertices lack persistent keys, so associative mode rejects those
+snaps and explains the reason.</p>
+<p>For a Circle center or Frame origin in the opt-in viewport, turn on <strong>Show
+points</strong> for the Circle or <strong>Show origin</strong> for the Frame in Object Settings.
+Click the visible marker with <strong>Inspect Distance</strong> or <strong>Add Fixed Distance
+Dimension</strong>. These markers are available as fixed coordinates.</p>
+<p>While a measurement is active, left-clicks belong to the measurement rather
+than ordinary selection. Clicking the background does not create an anchor or
+fall back to a construction plane. Right-drag rotation, Shift + right-drag
+panning, and wheel zoom remain available. Press <code>Escape</code> or choose <strong>Measure →
+Cancel Measurement</strong> to cancel the active interaction or a retained transient
+inspection.</p>
+<p>Fixed measurements copy the selected point, vertex, or node coordinates.
+Associative measurements link to the same displayed components using stable
+serializable keys. The acquisition targets are identical; only persistence
+differs.</p>
+<p>The equivalent Python entry points are:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">start_distance_inspection</span><span class="p">()</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">viewer</span><span class="o">.</span><span class="n">start_distance_dimension</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"fixed"</span><span class="p">)</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">viewer</span><span class="o">.</span><span class="n">start_distance_dimension</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">"associative"</span><span class="p">)</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">viewer</span><span class="o">.</span><span class="n">cancel_measurement</span><span class="p">()</span>
+</code></pre></div>
+<p>Starting a new mode clears the previous transient result. A completed
+inspection remains Viewer-owned: it is not a scene object, is not selected or
+serialized, and does not enter transform history. A completed fixed or
+associative interaction creates and selects one <code>compas.scene.DistanceDimension</code>
+entry in the flat annotation collection, then deactivates the tool. Annotation
+selection is independent from spatial object selection.
+Completed dimensions render in a separate final annotation pass without depth
+testing or depth writes, so scene geometry cannot hide them.</p>
+<p>See the <a href="../examples/ui/measurements/">distance-measurement example</a> for a
+step-by-step scene setup.</p>
+<h2 id="inspect-area-and-volume">Inspect area and volume<a class="headerlink" href="#inspect-area-and-volume" title="Permanent link">&para;</a></h2>
+<p>Area and volume are transient properties of one selected spatial object. Select
+exactly one object, then choose <strong>Measure → Inspect Selected Area</strong> or
+<strong>Measure → Inspect Selected Volume</strong>. The Viewer displays one read-only result
+and retains no measurement state, annotation, or scene data. Starting either
+inspection cancels an active or retained distance inspection.</p>
+<p>The represented item must provide a public <code>area</code> or <code>volume</code> method or
+property. Open meshes do not enclose a measurable volume. Unsupported items,
+unresolved scene references, invalid scalar results, and unsupported
+transformations produce an explicit error; the Viewer never substitutes a
+render tessellation.</p>
+<p>Area is exact for rigid, reflected, and uniformly scaled world
+transformations. Non-uniform scale, shear, and projective transforms are
+rejected because a local scalar does not contain enough information for an
+exact transformed surface area. Volume is exact for affine transformations,
+including non-uniform scale and shear, and is multiplied by the absolute
+determinant of the transformation's linear part. Projective transforms are
+rejected.</p>
+<p>The same operations are available from Python:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Box</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">()</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">box</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="mf">2.0</span><span class="p">),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Box"</span><span class="p">)</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">replace</span><span class="p">((</span><span class="n">box</span><span class="p">,))</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a>
+<a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="n">area</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">inspect_selected_area</span><span class="p">()</span>
+<a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="n">volume</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">inspect_selected_volume</span><span class="p">()</span>
+<a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a>
+<a id="__codelineno-6-11" name="__codelineno-6-11" href="#__codelineno-6-11"></a><span class="nb">print</span><span class="p">(</span><span class="n">area</span><span class="p">)</span>
+<a id="__codelineno-6-12" name="__codelineno-6-12" href="#__codelineno-6-12"></a><span class="nb">print</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span>
+</code></pre></div>
+<p>The methods return world-coordinate scalars. Result dialogs use the current
+display precision and append the declared coordinate unit as <code>unit²</code> or
+<code>unit³</code>; no unit conversion is performed.</p>
+<h2 id="change-appearance-and-display-settings">Change appearance and display settings<a class="headerlink" href="#change-appearance-and-display-settings" title="Permanent link">&para;</a></h2>
+<p>Use <strong>View → Appearance</strong> to select:</p>
+<ul>
+<li><strong>System</strong> to follow the operating-system color scheme, including changes while the viewer is open.</li>
+<li><strong>Light</strong> to force the light COMPAS Viewer palette.</li>
+<li><strong>Dark</strong> to force the dark COMPAS Viewer palette.</li>
+</ul>
+<p>These choices style the Viewer application chrome and select the automatic
+Viewer content palette. An automatic viewport follows the effective light or
+dark scheme. New Viewer scene objects resolve omitted presentation colors from
+that scheme when they are created; the resulting concrete colors do not change
+if the appearance changes later. Explicit and deserialized colors remain
+authoritative and are never recolored.</p>
+<table>
+<thead>
+<tr>
+<th>Content role</th>
+<th>Light</th>
+<th>Dark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Viewport</td>
+<td><code>#FAFAFA</code></td>
+<td><code>#10161B</code></td>
+</tr>
+<tr>
+<td>Surface and face</td>
+<td><code>#D8DEE4</code></td>
+<td><code>#3A4650</code></td>
+</tr>
+<tr>
+<td>Line and edge</td>
+<td><code>#4B5563</code></td>
+<td><code>#B8C2CC</code></td>
+</tr>
+<tr>
+<td>Point and vertex</td>
+<td><code>#111827</code></td>
+<td><code>#F2F6F8</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>config.renderer.backgroundcolor = None</code> selects the automatic viewport.
+Assigning a <code>Color</code> makes the background explicit, so later appearance changes
+do not alter it. Grid, selection, explicit scene-object appearance, existing
+annotations, legends, and overlays retain their existing ownership.</p>
+<p>Open <strong>View → Viewer Settings…</strong>. The modeless window remains available while
+you orbit, pan, zoom, and select in the main Viewer. Its <strong>Display</strong> section
+controls:</p>
+<ul>
+<li>Shaded, lighted, ghosted, and wireframe rendering.</li>
+<li>Perspective, orthographic, and standard views.</li>
+<li>Viewport background and selection colors.</li>
+</ul>
+<p>In the opt-in viewport, selected faces use the selection color. Edges and
+vertices use its <code>Color.contrast</code> while those faces are visible. With faces
+hidden or in wireframe, the edges and vertices use the selection color.</p>
+<p>The visible toolbar provides <strong>Zoom Selected</strong>, <strong>Zoom Extents</strong>, <strong>Capture
+View</strong>, and one <strong>Measurement</strong> menu. The measurement menu starts distance
+inspection, creates fixed or associative distance dimensions, or cancels the
+active measurement. The grouped viewport menu owns the standard-view and
+render-mode choices. Changes through that menu, the application View menu,
+Display section, or Python API update every other surface. Set
+<code>config.ui.toolbar.show = False</code> before constructing the Viewer to start with
+the toolbar hidden.</p>
+<p>The <strong>Grid and Units</strong> section of Viewer Settings controls:</p>
+<ul>
+<li>Grid visibility, axes, mode, color, extents, and divisions.</li>
+<li><strong>Coordinate Unit</strong> declares the unit suffix shown with measurement labels.
+  Leaving it blank keeps the unit unspecified.</li>
+<li><strong>Display Precision</strong> sets 0–15 decimal places for displayed measurements.</li>
+</ul>
+<p>The unit declaration does not convert coordinates, and display precision is
+not a geometry tolerance. These presentation settings do not control snapping
+or component association, and the unit does not change grid spacing. Global
+<code>compas.tolerance.TOL</code> remains available to computational code but is not a
+Viewer control or Viewer Settings field. A persistent dimension snapshots the
+unit and precision when it is completed. A transient inspection uses the
+current settings whenever it is drawn. Later Grid and Units changes affect
+only transient measurements and dimensions created afterward; they do not
+rewrite existing dimensions.</p>
+<p>Camera, Display, and Grid and Units use the same two-column field layout:
+labels are left-aligned and editors share one right-hand column. Opening Viewer
+Settings refreshes all three sections from current Viewer state. The Camera
+section is fully populated on the first open; it does not require a later
+refresh or resize to reveal its controls.</p>
+<p>Closing Viewer Settings hides it without destroying it. Pressing <code>Escape</code> in
+the settings window hides only that window; it does not cancel an active
+measurement or clear spatial or annotation selection. Editors retain their
+local Escape behavior.</p>
+<p>Scripts can open the same window and optionally focus a section:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">ui</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">viewer</span><span class="o">.</span><span class="n">ui</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="s2">"Camera"</span><span class="p">)</span>
+</code></pre></div>
+<p>The supported section names are <code>"Camera"</code>, <code>"Display"</code>, and
+<code>"Grid and Units"</code>. Unsupported names raise <code>ValueError</code>. Window visibility,
+geometry, scroll position, and focused section are transient and are not part
+of Viewer configuration or scene serialization.</p>
+<h2 id="configure-the-viewer-in-python">Configure the viewer in Python<a class="headerlink" href="#configure-the-viewer-in-python" title="Permanent link">&para;</a></h2>
+<p>Create a configuration before constructing the viewer:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">Config</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">config</span> <span class="o">=</span> <span class="n">Config</span><span class="p">()</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">config</span><span class="o">.</span><span class="n">ui</span><span class="o">.</span><span class="n">appearance</span> <span class="o">=</span> <span class="s2">"dark"</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">config</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">title</span> <span class="o">=</span> <span class="s2">"My COMPAS Viewer"</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">config</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">width</span> <span class="o">=</span> <span class="mi">1600</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="n">config</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">height</span> <span class="o">=</span> <span class="mi">900</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a><span class="n">config</span><span class="o">.</span><span class="n">renderer</span><span class="o">.</span><span class="n">show_grid</span> <span class="o">=</span> <span class="kc">True</span>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="n">config</span><span class="o">.</span><span class="n">renderer</span><span class="o">.</span><span class="n">gridsize</span> <span class="o">=</span> <span class="p">(</span><span class="mf">20.0</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mf">20.0</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a><span class="n">config</span><span class="o">.</span><span class="n">measurement</span><span class="o">.</span><span class="n">unit</span> <span class="o">=</span> <span class="s2">"mm"</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a><span class="n">config</span><span class="o">.</span><span class="n">measurement</span><span class="o">.</span><span class="n">precision</span> <span class="o">=</span> <span class="mi">3</span>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a>
+<a id="__codelineno-8-14" name="__codelineno-8-14" href="#__codelineno-8-14"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</code></pre></div>
+<p>The configured window title also supplies the Qt application name and display
+name. Set <code>config.window.fullscreen = True</code> to start fullscreen. The packaged
+COMPAS icon is used by default; <code>config.window.icon</code> may point to an existing
+absolute icon path. These identity settings are applied during Viewer startup
+and are not a live-update interface.</p>
+<p>Configuration is a setup-time interface. Adjust its nested fields before
+constructing the Viewer; replacing <code>viewer.config</code> is unsupported. Runtime UI
+changes use the Viewer's commands and state interfaces instead.</p>
+<p>Save and restore settings as JSON:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">config</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="s2">"viewer-config.json"</span><span class="p">)</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">restored</span> <span class="o">=</span> <span class="n">Config</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span><span class="s2">"viewer-config.json"</span><span class="p">)</span>
+</code></pre></div>
+<p>Configuration files contain persistent values only. Schema version 4 accepts
+only declared fields and uses <code>renderer.backgroundcolor=None</code> as the automatic
+viewport marker. Loading schema-version-0 through schema-version-3 files
+retains supported values and discards only known retired fields. A schema-3
+background remains explicit; if it was omitted, migration records the former
+<code>#D8DDE2</code> default explicitly rather than guessing that it should become
+automatic. Unknown fields are rejected. Commands and menu callbacks are
+runtime extensions and are deliberately not serialized.</p>
+<h2 id="load-save-and-capture">Load, save, and capture<a class="headerlink" href="#load-save-and-capture" title="Permanent link">&para;</a></h2>
+<p>Use the <strong>Scene</strong> menu to load or save COMPAS JSON data. The viewer accepts serialized scenes, supported geometry, data structures, and lists of supported objects.</p>
+<p>Use <strong>View → Capture View</strong> for an interactive screenshot. From Python, render an image without entering the visible viewer event loop:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sphere</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">()</span>
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Sphere</span><span class="p">(</span><span class="mf">1.0</span><span class="p">))</span>
+<a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="n">viewer</span><span class="o">.</span><span class="n">save_image</span><span class="p">(</span><span class="s2">"sphere.png"</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">1600</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">900</span><span class="p">,</span> <span class="n">zoom_extents</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<p>The filename suffix selects the image format.</p>
+<h2 id="record-an-animation">Record an animation<a class="headerlink" href="#record-an-animation" title="Permanent link">&para;</a></h2>
+<p><code>record_animation</code> calls an update function before rendering each frame:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Box</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.geometry</span><span class="w"> </span><span class="kn">import</span> <span class="n">Translation</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">()</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a><span class="n">box</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">Box</span><span class="p">(</span><span class="mf">1.0</span><span class="p">))</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="n">frame</span><span class="p">):</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>    <span class="n">box</span><span class="o">.</span><span class="n">transformation</span> <span class="o">=</span> <span class="n">Translation</span><span class="o">.</span><span class="n">from_vector</span><span class="p">([</span><span class="mf">0.02</span> <span class="o">*</span> <span class="n">frame</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>    <span class="n">viewer</span><span class="o">.</span><span class="n">refresh_transform</span><span class="p">((</span><span class="n">box</span><span class="p">,))</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a><span class="n">viewer</span><span class="o">.</span><span class="n">record_animation</span><span class="p">(</span>
+<a id="__codelineno-11-13" name="__codelineno-11-13" href="#__codelineno-11-13"></a>    <span class="s2">"moving-box.gif"</span><span class="p">,</span>
+<a id="__codelineno-11-14" name="__codelineno-11-14" href="#__codelineno-11-14"></a>    <span class="n">update</span><span class="o">=</span><span class="n">update</span><span class="p">,</span>
+<a id="__codelineno-11-15" name="__codelineno-11-15" href="#__codelineno-11-15"></a>    <span class="n">frames</span><span class="o">=</span><span class="mi">120</span><span class="p">,</span>
+<a id="__codelineno-11-16" name="__codelineno-11-16" href="#__codelineno-11-16"></a>    <span class="n">preset</span><span class="o">=</span><span class="s2">"documentation"</span><span class="p">,</span>
+<a id="__codelineno-11-17" name="__codelineno-11-17" href="#__codelineno-11-17"></a>    <span class="n">zoom_extents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-11-18" name="__codelineno-11-18" href="#__codelineno-11-18"></a><span class="p">)</span>
+</code></pre></div>
+<p>Available presets are:</p>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Size</th>
+<th style="text-align: right;">FPS</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>preview</code></td>
+<td>640 × 360</td>
+<td style="text-align: right;">15</td>
+<td>Quick iteration</td>
+</tr>
+<tr>
+<td><code>documentation</code></td>
+<td>960 × 540</td>
+<td style="text-align: right;">24</td>
+<td>Documentation and web pages</td>
+</tr>
+<tr>
+<td><code>presentation</code></td>
+<td>1280 × 720</td>
+<td style="text-align: right;">30</td>
+<td>Presentations and demos</td>
+</tr>
+</tbody>
+</table>
+<p>GIF and animated WebP output are supported. Pass <code>width</code>, <code>height</code>, or <code>fps</code> to override an individual preset value.</p>
+<h2 id="add-annotations">Add annotations<a class="headerlink" href="#add-annotations" title="Permanent link">&para;</a></h2>
+<p>Text and arrow annotations remain legible as the camera changes:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">Color</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArrowAnnotation</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">DimensionStyle</span>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">DistanceDimension</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointAnchor</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">TextAnnotation</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">()</span>
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a><span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add_annotation</span><span class="p">(</span><span class="n">ArrowAnnotation</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Force direction"</span><span class="p">)</span>
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a><span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add_annotation</span><span class="p">(</span>
+<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>    <span class="n">TextAnnotation</span><span class="p">(</span>
+<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>        <span class="s2">"Resultant force"</span><span class="p">,</span>
+<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a>        <span class="n">anchor</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a>        <span class="n">horizontal_alignment</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span>
+<a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a>    <span class="p">),</span>
+<a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"Force label"</span><span class="p">,</span>
+<a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a>    <span class="n">label_background</span><span class="o">=</span><span class="n">Color</span><span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">),</span>
+<a id="__codelineno-12-19" name="__codelineno-12-19" href="#__codelineno-12-19"></a>    <span class="n">label_background_padding</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span>
+<a id="__codelineno-12-20" name="__codelineno-12-20" href="#__codelineno-12-20"></a><span class="p">)</span>
+<a id="__codelineno-12-21" name="__codelineno-12-21" href="#__codelineno-12-21"></a><span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add_annotation</span><span class="p">(</span>
+<a id="__codelineno-12-22" name="__codelineno-12-22" href="#__codelineno-12-22"></a>    <span class="n">DistanceDimension</span><span class="p">(</span>
+<a id="__codelineno-12-23" name="__codelineno-12-23" href="#__codelineno-12-23"></a>        <span class="n">PointAnchor</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span>
+<a id="__codelineno-12-24" name="__codelineno-12-24" href="#__codelineno-12-24"></a>        <span class="n">PointAnchor</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span>
+<a id="__codelineno-12-25" name="__codelineno-12-25" href="#__codelineno-12-25"></a>        <span class="n">unit</span><span class="o">=</span><span class="s2">"m"</span><span class="p">,</span>
+<a id="__codelineno-12-26" name="__codelineno-12-26" href="#__codelineno-12-26"></a>        <span class="n">precision</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+<a id="__codelineno-12-27" name="__codelineno-12-27" href="#__codelineno-12-27"></a>    <span class="p">),</span>
+<a id="__codelineno-12-28" name="__codelineno-12-28" href="#__codelineno-12-28"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"Force length"</span><span class="p">,</span>
+<a id="__codelineno-12-29" name="__codelineno-12-29" href="#__codelineno-12-29"></a>    <span class="n">style</span><span class="o">=</span><span class="n">DimensionStyle</span><span class="p">(</span>
+<a id="__codelineno-12-30" name="__codelineno-12-30" href="#__codelineno-12-30"></a>        <span class="n">color</span><span class="o">=</span><span class="n">Color</span><span class="o">.</span><span class="n">red</span><span class="p">(),</span>
+<a id="__codelineno-12-31" name="__codelineno-12-31" href="#__codelineno-12-31"></a>        <span class="n">line_width</span><span class="o">=</span><span class="mf">4.0</span><span class="p">,</span>
+<a id="__codelineno-12-32" name="__codelineno-12-32" href="#__codelineno-12-32"></a>        <span class="n">extension_line_width</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+<a id="__codelineno-12-33" name="__codelineno-12-33" href="#__codelineno-12-33"></a>        <span class="n">text_size</span><span class="o">=</span><span class="mf">14.0</span><span class="p">,</span>
+<a id="__codelineno-12-34" name="__codelineno-12-34" href="#__codelineno-12-34"></a>        <span class="n">arrow_size</span><span class="o">=</span><span class="mf">12.0</span><span class="p">,</span>
+<a id="__codelineno-12-35" name="__codelineno-12-35" href="#__codelineno-12-35"></a>        <span class="n">label_offset</span><span class="o">=</span><span class="mf">8.0</span><span class="p">,</span>
+<a id="__codelineno-12-36" name="__codelineno-12-36" href="#__codelineno-12-36"></a>    <span class="p">),</span>
+<a id="__codelineno-12-37" name="__codelineno-12-37" href="#__codelineno-12-37"></a>    <span class="n">label_background</span><span class="o">=</span><span class="n">Color</span><span class="o">.</span><span class="n">white</span><span class="p">(),</span>
+<a id="__codelineno-12-38" name="__codelineno-12-38" href="#__codelineno-12-38"></a>    <span class="n">label_background_padding</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span>
+<a id="__codelineno-12-39" name="__codelineno-12-39" href="#__codelineno-12-39"></a><span class="p">)</span>
+<a id="__codelineno-12-40" name="__codelineno-12-40" href="#__codelineno-12-40"></a><span class="n">viewer</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+<p>Annotations live in <code>viewer.scene.annotations</code>, not in the spatial scene tree.
+They have no parent, children, or inherited transformation. The
+<strong>Annotations</strong> tab lists them in collection order. Drag its splitter to resize
+the annotation list and dimension-details areas independently of the Scene
+tab. When the details area is shorter than its controls, scroll vertically;
+the controls retain their natural size and spacing. Select exactly one entry to
+show an explicit Name field, its read-only Type, and, for a distance dimension,
+separate <strong>Measurement Format</strong> and <strong>Dimension Style</strong> groups. Measurement
+Format edits the dimension's <strong>Coordinate Unit</strong> and <strong>Display Precision</strong>;
+Dimension Style edits color, dimension-line width, extension-line width, text
+size, arrow size, and label offset. A <strong>Spatial Layout</strong> group edits a signed world-space offset and an
+optional world-space plane normal. Leave all three normal components blank for
+no normal, or provide three finite values. The read-only status explains
+whether the durable layout resolves. Keyboard traversal retains the complete
+draft until <strong>Apply Layout</strong> validates and replaces it atomically; <strong>Reset
+Layout</strong> restores zero offset and no normal. Valid application refreshes only
+the selected annotation. A <strong>Label
+Background</strong> group for a selected text or distance annotation
+provides <strong>Enable Background</strong>, an alpha-aware color editor, and nonnegative
+logical-pixel padding. Disabling it stores <code>None</code>. Multiple selection shows a
+summary and removal controls instead of a single-entry form. Style sizes,
+offsets, and label padding use logical screen pixels.</p>
+<p>Coordinate Unit input is trimmed; leaving it blank stores no unit. Display
+Precision is an integer from 0 through 15 inclusive. Values outside that range
+are rejected rather than clamped or truncated. These edits refresh only the
+selected annotation and never convert coordinates, rescale anchors, or change
+the measured distance. An explicit dimension label remains verbatim and takes
+precedence, so format edits may not change visible text until that explicit
+label is removed; the override does not relax validation. The controls remain
+available when an associative dimension's geometric anchors are unresolved,
+but they are hidden for no selection, multiple selection, text or arrow
+annotations, and unresolved annotation data bindings.</p>
+<p>A nonzero spatial offset displaces the dimension line along the normalized
+cross product of the stored plane normal and the measured segment. Extension
+lines connect the measured anchors to the displaced endpoints. Missing, zero,
+or parallel normals leave the ordinary zero-offset line visible when both
+anchors resolve; Viewer never substitutes a camera-facing direction. If an
+associative anchor is unresolved, no cached or synthesized dimension line is
+drawn. Interactive dragging and reusable construction planes are not part of
+this initial editing workflow.</p>
+<p>New persistent distance dimensions acquired through Viewer enable a label
+background by default: <code>#FAFAFAE6</code> in the light scheme and <code>#10161BE6</code> in the
+dark scheme, with two logical pixels of padding. The color is resolved when
+the dimension is created and does not change later. Existing dimensions,
+programmatic annotation insertion, and explicitly supplied values remain
+unchanged.</p>
+<p>Text and distance entries may define <code>label_background</code> and a nonnegative
+<code>label_background_padding</code> in logical pixels. <code>None</code> keeps the default
+transparent result, and the color alpha controls opacity. Viewer draws the
+background behind the glyphs and, for dimensions, in front of the dimension
+line. The Annotations details controls edit these same durable fields and
+refresh only the affected annotation. Arrow annotations have no label and
+therefore accept only the default background values and do not show the group.</p>
+<p>Pressing <code>Delete</code> while the annotation list or annotation details has focus
+removes selected annotations only. The same command removes spatial objects
+when focus is in the Scene tree or viewport. <strong>Edit → Delete Selected</strong> follows
+the active Scene or Annotations tab. Data dispatches no deletion. Neither path
+crosses into the other collection.</p>
+<p>Scripts use <code>viewer.state.annotation_selection</code> for annotations and
+<code>viewer.state.selection</code> for spatial objects. Removing a spatial object does
+not cascade to an associative dimension that references it; the dimension
+remains present and displays an unresolved state.</p>
+<p>See the <a href="../examples/">examples</a> for geometry-specific display options, dynamic scenes, annotations, groups, and custom controls.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<p>If an object does not appear:</p>
+<ol>
+<li>Use <strong>Show All</strong> and then <strong>Zoom Extents</strong>.</li>
+<li>Confirm that the scene tree's Show checkbox is enabled.</li>
+<li>Check that its point, line, or face display option is enabled.</li>
+<li>Check that its color contrasts with the viewport background.</li>
+<li>For custom types, confirm that a Viewer scene-object adapter is registered.</li>
+</ol>
+<p>If selection is difficult for small points or thin lines, zoom closer or increase point size and line width temporarily.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../tutorial/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Tutorial">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Tutorial
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../developer-guide/" class="md-footer__link md-footer__link--next" aria-label="Next: Developer Guide">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Developer Guide
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; COMPAS Association
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer", "navigation.sections", "navigation.tabs", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

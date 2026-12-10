@@ -1,0 +1,4017 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://compas.dev/compas_viewer/3.0.0/developer-guide/">
+      
+      
+        <link rel="prev" href="../user-guide/">
+      
+      
+        <link rel="next" href="../building-docs/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>Developer Guide - COMPAS Viewer</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#developer-guide" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="COMPAS Viewer" class="md-header__button md-logo" aria-label="COMPAS Viewer" data-md-component="logo">
+      
+  <img src="../assets/logos/compas_icon_white.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            COMPAS Viewer
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Developer Guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue" data-md-color-accent="light-blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/compas-dev/compas_viewer/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    compas-dev/compas_viewer
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../installation/" class="md-tabs__link">
+          
+  
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../user-guide/" class="md-tabs__link">
+          
+  
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../examples/" class="md-tabs__link">
+          
+  
+  
+  Examples
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../api/" class="md-tabs__link">
+          
+  
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../acknowledgements/" class="md-tabs__link">
+          
+  
+  
+  Project
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="COMPAS Viewer" class="md-nav__button md-logo" aria-label="COMPAS Viewer" data-md-component="logo">
+      
+  <img src="../assets/logos/compas_icon_white.png" alt="logo">
+
+    </a>
+    COMPAS Viewer
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/compas-dev/compas_viewer/" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    compas-dev/compas_viewer
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hello-world/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Hello World
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#set-up-a-development-environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set up a development environment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-and-runtime-composition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration and runtime composition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#commands-and-input-bindings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Commands and input bindings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-with-selection-from-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Work with selection from code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transient-overlays-and-scalar-inspections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transient overlays and scalar inspections
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compas-plugin-discovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        COMPAS plugin discovery
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-support-for-a-data-or-geometry-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add support for a data or geometry type
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#contribute-contextual-object-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contribute contextual object settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#render-data-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Render-data lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#selection-and-picking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selection and picking
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ui-components" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UI components
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-changes-and-runtime-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration changes and runtime state
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#images-and-animation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Images and animation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#documentation-conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentation conventions
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../building-docs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Building the Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Examples
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Objects
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Objects
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/additional_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Additional Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/arrows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Arrows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/buffer_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Buffer Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/brep/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Breps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/frames/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frames
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/geometries/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Geometries
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/lines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Lines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/mesh_display/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mesh Display
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/nurbs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    NURBS Surface
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/pointcloud/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Point Clouds
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/points/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Points
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/polyline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Polylines
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/scale/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scale
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/text_annotations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Text Annotations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/object/vector/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vectors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scenes
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Scenes
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/groups/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Groups
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/collections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/serialization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serialization
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/scene/dynamic_scene/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic Changes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_4" id="__nav_4_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Colors
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Colors
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/blending/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Blending
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/colors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Colors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/color/vertex_colors/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vertex Colors
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_5" id="__nav_4_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Dynamic
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/dynamic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic Objects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/dynamic_mesh/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic Meshes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/orbiting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Orbiting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/shared_geometry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Shared Geometry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/dynamic/transform/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Transformations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_6" id="__nav_4_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UI
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    UI
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/sidedock/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Side-dock Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/viewer_settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Viewer Settings and Content Domains
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/camera/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Camera Controls
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/object_inspection/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Object and Data Inspection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/measurements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distance Measurements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/ui/overlays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scale and Legend Overlays
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_7" id="__nav_4_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Configuration
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/configuration/window/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Viewer Window
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    compas_viewer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.commands/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commands
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.components/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Components
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Events
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.forms/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Forms
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.renderer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Renderer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.scene/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scene
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/compas_viewer.ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Project
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Project
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../acknowledgements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Acknowledgements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    License
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#set-up-a-development-environment" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Set up a development environment
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-and-runtime-composition" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration and runtime composition
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#commands-and-input-bindings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Commands and input bindings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-with-selection-from-code" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Work with selection from code
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#transient-overlays-and-scalar-inspections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Transient overlays and scalar inspections
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#compas-plugin-discovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        COMPAS plugin discovery
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#add-support-for-a-data-or-geometry-type" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Add support for a data or geometry type
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#contribute-contextual-object-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contribute contextual object settings
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#render-data-lifecycle" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Render-data lifecycle
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#selection-and-picking" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selection and picking
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ui-components" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UI components
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#configuration-changes-and-runtime-state" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Configuration changes and runtime state
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#images-and-animation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Images and animation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#documentation-conventions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Documentation conventions
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="developer-guide">Developer Guide<a class="headerlink" href="#developer-guide" title="Permanent link">&para;</a></h1>
+<p>This guide describes the architecture, extension points, and contribution workflow of COMPAS Viewer. For operating the viewer and its built-in tools, see the <a href="../user-guide/">user guide</a>.</p>
+<h2 id="set-up-a-development-environment">Set up a development environment<a class="headerlink" href="#set-up-a-development-environment" title="Permanent link">&para;</a></h2>
+<p>COMPAS Viewer supports Python 3.12 and newer:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/compas-dev/compas_viewer.git
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>compas_viewer
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>uv<span class="w"> </span>sync<span class="w"> </span>--locked<span class="w"> </span>--group<span class="w"> </span>dev<span class="w"> </span>--group<span class="w"> </span>docs
+</code></pre></div>
+<p>The direct uv commands are authoritative:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>.
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>format<span class="w"> </span>--check<span class="w"> </span>.
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>uv<span class="w"> </span>run<span class="w"> </span>pyright
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="nv">QT_QPA_PLATFORM</span><span class="o">=</span>offscreen<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>pytest
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="nv">QT_QPA_PLATFORM</span><span class="o">=</span>offscreen<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+</code></pre></div>
+<p>Thin Invoke aliases remain available as <code>uv run invoke check</code>, <code>uv run invoke
+test</code>, and <code>uv run invoke docs</code>. Focused checks are useful while developing:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nv">QT_QPA_PLATFORM</span><span class="o">=</span>offscreen<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>-q<span class="w"> </span>tests/test_config.py
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>src<span class="w"> </span>tests
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>uv<span class="w"> </span>run<span class="w"> </span>pyright
+</code></pre></div>
+<h2 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h2>
+<p>The main responsibilities are deliberately separated:</p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Viewer</code></td>
+<td>Application lifecycle and coordination</td>
+</tr>
+<tr>
+<td><code>ViewerScene</code></td>
+<td>Spatial hierarchy plus the separate ordered annotation collection</td>
+</tr>
+<tr>
+<td>Scene objects</td>
+<td>Adapt COMPAS data to renderable points, lines, and faces</td>
+</tr>
+<tr>
+<td>Annotation render objects</td>
+<td>Render non-spatial text, arrows, and dimensions outside shared geometry buffers</td>
+</tr>
+<tr>
+<td><code>Renderer</code></td>
+<td>OpenGL resources, drawing, picking, camera, and overlays</td>
+</tr>
+<tr>
+<td>Components</td>
+<td>Qt presentation and interaction</td>
+</tr>
+<tr>
+<td>Commands</td>
+<td>User operations and input-binding metadata</td>
+</tr>
+<tr>
+<td>Command registry</td>
+<td>Stable runtime lookup for commands</td>
+</tr>
+<tr>
+<td>UI definitions</td>
+<td>Runtime menu and sidebar composition</td>
+</tr>
+<tr>
+<td>Configuration</td>
+<td>Serializable startup preferences and defaults</td>
+</tr>
+<tr>
+<td>Viewer state</td>
+<td>Observable spatial selection, annotation selection, and runtime state</td>
+</tr>
+<tr>
+<td>Transform history</td>
+<td>Reversible Viewer transform transactions</td>
+</tr>
+</tbody>
+</table>
+<p><code>Viewer</code>, scene objects, and UI components use the shared viewer instance exposed by the project's singleton infrastructure. Avoid constructing hidden secondary viewers inside extensions.</p>
+<h2 id="configuration-and-runtime-composition">Configuration and runtime composition<a class="headerlink" href="#configuration-and-runtime-composition" title="Permanent link">&para;</a></h2>
+<p>Configuration contains persistent values only. <code>Config</code>, its nested dataclasses, and <code>Color</code> values can round-trip through dictionaries and JSON:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">Config</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">config</span> <span class="o">=</span> <span class="n">Config</span><span class="p">()</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">config</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">title</span> <span class="o">=</span> <span class="s2">"Analysis Viewer"</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="n">config</span><span class="o">.</span><span class="n">window</span><span class="o">.</span><span class="n">width</span> <span class="o">=</span> <span class="mi">1440</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">config</span><span class="o">.</span><span class="n">renderer</span><span class="o">.</span><span class="n">rendermode</span> <span class="o">=</span> <span class="s2">"wireframe"</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">config</span><span class="o">.</span><span class="n">measurement</span><span class="o">.</span><span class="n">unit</span> <span class="o">=</span> <span class="s2">"mm"</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="n">config</span><span class="o">.</span><span class="n">measurement</span><span class="o">.</span><span class="n">precision</span> <span class="o">=</span> <span class="mi">3</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="n">config</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="s2">"viewer.json"</span><span class="p">)</span>
+</code></pre></div>
+<p><code>window.title</code>, <code>window.icon</code>, and <code>window.fullscreen</code> are startup settings.
+The title is shared by the Qt application and main window. An icon value of
+<code>None</code> selects the packaged COMPAS icon; a custom icon must be an existing
+absolute filesystem path. Viewer validates and applies this identity before it
+constructs the Qt application. Changing these values afterward has no promised
+live effect.</p>
+<p>The opt-in viewport can reuse an existing <code>QApplication</code>. When the host's
+event loop is running, <code>Viewer.show()</code> opens the window and returns control to
+that loop. Closing Viewer releases its OpenGL resources and stops its timers
+while the host continues running. On macOS, Viewer temporarily requests a
+compatible compositor format when constructing its interface and restores the
+host's default format before returning.</p>
+<p>The root configuration currently contains:</p>
+<ul>
+<li><code>window</code>: window size, title, icon, and fullscreen startup mode.</li>
+<li><code>ui</code>: appearance and component visibility.</li>
+<li><code>renderer</code>: grid, render mode, background, and selection styling.</li>
+<li><code>camera</code>: initial camera parameters and interaction increments.</li>
+<li><code>measurement</code>: coordinate-unit declaration and decimal display precision.</li>
+<li><code>vectorsize</code>: the viewer-wide vector-arrow preference.</li>
+</ul>
+<p><code>ui.appearance</code> retains the closed <code>system</code>, <code>light</code>, and <code>dark</code> values. These
+select the effective light or dark variant of one built-in COMPAS Viewer theme;
+they are not a general theme-extension interface. A private semantic token
+module constructs the application-wide Qt palette and the narrow stylesheet
+used for focus, interaction, links, and Viewer Settings section hierarchy.
+Viewer keeps the platform UI font, packaged or configured application icon,
+and existing monochrome UI icons. Button icons are tinted privately from the
+active Qt button-text palette and retint when the application palette changes;
+this does not affect the packaged or configured application icon.</p>
+<p>Theme ownership includes Qt application chrome and a narrow Viewer content
+palette. <code>renderer.backgroundcolor=None</code> is the sole automatic marker; the
+effective light or dark scheme resolves it to <code>#FAFAFA</code> or <code>#10161B</code> at draw
+time. An explicit renderer background is never replaced. New Viewer scene
+objects resolve omitted channels at creation to surface <code>#D8DEE4</code>/<code>#3A4650</code>,
+line <code>#4B5563</code>/<code>#B8C2CC</code>, and point <code>#111827</code>/<code>#F2F6F8</code> for light/dark. The
+resolved values remain concrete and do not change on a later appearance
+switch. Explicit, deserialized, and existing content remains authoritative;
+grid, selection, legends, and overlays retain their own ownership. This is a
+Viewer-specific palette, not an organization-wide COMPAS brand standard, and
+Core keeps its existing white defaults.</p>
+<p>Viewer applies creation defaults to supported Geometry, Mesh, Graph, and
+VolMesh objects only when both the base color and the relevant specialized
+channel are omitted. An explicit point/vertex, line/edge, or surface/face
+channel always wins. When the base <code>color</code> is explicit and a specialized
+channel is omitted, the existing Core derivation from that base color remains
+authoritative. Collections and buffer-backed objects keep their established
+explicit and per-element color semantics; Viewer does not invent unsupported
+semantic roles for them.</p>
+<p><code>schema_version</code> protects persisted data. Schema version 4 is closed: unknown
+and retired fields are rejected. <code>Config.from_dict</code> migrates versions 0
+through 3. Versions 0--2 retain supported values and add the default
+<code>measurement</code> group. Schema 3 always becomes an explicit background: a stored
+color remains unchanged, while an omitted field receives the former
+<code>#D8DDE2</code> default. Migration never guesses that an old concrete value was
+automatic.
+Versions 0 and 1 also drop only these known retired fields:</p>
+<ul>
+<li>Root <code>commands</code>, <code>display</code>, and <code>unit</code> fields.</li>
+<li><code>window.about</code> and <code>renderer.opacity</code>.</li>
+<li><code>ui.display</code>, <code>ui.view3d</code>, and per-component <code>items</code> fields.</li>
+<li><code>ui.sidebar.show_widgets</code> and <code>ui.sidebar.sceneform</code>.</li>
+</ul>
+<p>Each nested configuration group validates its own values and reports complete
+paths such as <code>renderer.gridmode</code>.</p>
+<p>At runtime, the <strong>Grid and Units</strong> section of <strong>Viewer Settings</strong>
+updates these settings through <code>ViewerState.set_measurement_unit</code> and
+<code>ViewerState.set_measurement_precision</code>. It also owns the existing grid state
+paths. Unit and precision affect labels only: they do not convert coordinates,
+grid spacing, configure snapping, or define geometry tolerance. Process-wide
+<code>compas.tolerance.TOL</code> remains a computational service and is not exposed as a
+Viewer setting. Camera, Display, and Grid and Units use one private aligned
+two-column layout; this is not a generic component-extension API.</p>
+<p>Measurement precision has one shared Core and Viewer domain: integer values
+from 0 through 15 inclusive. Configuration validation and both precision
+editors reject values outside that domain; Core assignment and configuration
+validation raise <code>ValueError</code>, and no path clamps or truncates. Existing
+configuration above 15 is rejected without migration or a
+configuration-schema change.</p>
+<p>The default toolbar contains command-backed Zoom Selected, Zoom Extents, and
+Capture View buttons followed by one <code>menu_button</code> for Measurement. Its fixed
+items reuse <code>viewer.inspect_distance</code>, <code>viewer.add_fixed_distance_dimension</code>,
+<code>viewer.add_associative_distance_dimension</code>, and
+<code>viewer.cancel_measurement</code>. The toolbar is visible unless
+<code>ui.toolbar.show</code> is explicitly false. Existing custom text-only,
+text-plus-icon, unbound, and state-bound buttons remain supported;
+<code>viewer.toolbar_items</code> remains the runtime composition boundary. The narrow
+menu-button definition contains command items only and does not establish a
+general toolbar-widget registry.</p>
+<p>Perspective, Top, Front, Right, and Ortho and the four render modes live in one
+private grouped <code>QToolButton</code>/<code>QMenu</code> over the top-right of the viewport. The
+two titled, exclusive groups observe <code>renderer.view</code> and
+<code>renderer.rendermode</code>, reuse the existing commands, and synchronize with the
+application View menu, Display form, and public state. Menu closure restores
+renderer focus. The control is private Viewer chrome: it does not enter the
+public mouse-transparent overlay layer and does not establish a general
+viewport-widget registry.</p>
+<p>Applications may subclass <code>Config</code> and add typed nested <code>ConfigBase</code>
+dataclasses. Declared fields round-trip through dictionaries and JSON; dynamic
+attributes do not. Validate custom groups explicitly, following the built-in
+group pattern.</p>
+<p>Do not place callbacks, Qt widgets, commands, or plugin objects in configuration. Runtime composition belongs in the command registry and UI definitions.</p>
+<h2 id="commands-and-input-bindings">Commands and input bindings<a class="headerlink" href="#commands-and-input-bindings" title="Permanent link">&para;</a></h2>
+<p>A <code>Command</code> combines a callback with its visible title and optional keyboard, mouse, or wheel binding:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer.commands</span><span class="w"> </span><span class="kn">import</span> <span class="n">Command</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">def</span><span class="w"> </span><span class="nf">report_selection</span><span class="p">(</span><span class="n">viewer</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>    <span class="n">selected</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">objects</span>
+<a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a>    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">selected</span><span class="p">)</span><span class="si">}</span><span class="s2"> selected"</span><span class="p">)</span>
+<a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a>    <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
+<a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a>        <span class="nb">print</span><span class="p">([</span><span class="n">obj</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">obj</span> <span class="ow">in</span> <span class="n">selected</span><span class="p">])</span>
+<a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a>
+<a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a>
+<a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="n">command</span> <span class="o">=</span> <span class="n">Command</span><span class="p">(</span>
+<a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a>    <span class="n">title</span><span class="o">=</span><span class="s2">"Report Selection"</span><span class="p">,</span>
+<a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a>    <span class="n">callback</span><span class="o">=</span><span class="n">report_selection</span><span class="p">,</span>
+<a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a>    <span class="n">keybinding</span><span class="o">=</span><span class="s2">"R + CTRL"</span><span class="p">,</span>
+<a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="p">)</span>
+</code></pre></div>
+<p>Register commands under stable, namespaced identifiers:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">register_command</span><span class="p">(</span><span class="s2">"example.report_selection"</span><span class="p">,</span> <span class="n">command</span><span class="p">)</span>
+</code></pre></div>
+<p>Registration immediately activates the command's input bindings. Duplicate identifiers are rejected unless <code>replace=True</code> is explicit.</p>
+<p>Add the registered command to a menu by identifier:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">add_menu_item</span><span class="p">(</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>    <span class="s2">"Tools"</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>    <span class="p">{</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>        <span class="s2">"title"</span><span class="p">:</span> <span class="s2">"Report Selection"</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>        <span class="s2">"command"</span><span class="p">:</span> <span class="s2">"example.report_selection"</span><span class="p">,</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a>    <span class="p">},</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">)</span>
+</code></pre></div>
+<p>Arguments remain part of the UI definition rather than the persistent config:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">add_menu_item</span><span class="p">(</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>    <span class="s2">"Tools"</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>    <span class="p">{</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>        <span class="s2">"title"</span><span class="p">:</span> <span class="s2">"Report Verbosely"</span><span class="p">,</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>        <span class="s2">"command"</span><span class="p">:</span> <span class="s2">"example.report_selection"</span><span class="p">,</span>
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>        <span class="s2">"kwargs"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"verbose"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a>    <span class="p">},</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="p">)</span>
+</code></pre></div>
+<p>Built-in identifiers use the <code>viewer.*</code> namespace. Third-party packages should use a package-specific prefix to avoid collisions.</p>
+<h2 id="work-with-selection-from-code">Work with selection from code<a class="headerlink" href="#work-with-selection-from-code" title="Permanent link">&para;</a></h2>
+<p><code>viewer.state.selection</code> is the single object-selection model shared by the
+viewport, scene tree, commands, renderer, and programmatic integrations. It
+stores stable scene-object GUIDs and resolves them against the current Viewer
+scene in selection order:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">first</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">first_geometry</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"First"</span><span class="p">)</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">second</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">second_geometry</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Second"</span><span class="p">)</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">third</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">third_geometry</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"Third"</span><span class="p">)</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">replace</span><span class="p">((</span><span class="n">first</span><span class="p">,</span> <span class="n">second</span><span class="p">))</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">third</span><span class="p">)</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="n">first</span><span class="p">)</span>
+<a id="__codelineno-8-8" name="__codelineno-8-8" href="#__codelineno-8-8"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">toggle</span><span class="p">(</span><span class="n">second</span><span class="p">)</span>
+<a id="__codelineno-8-9" name="__codelineno-8-9" href="#__codelineno-8-9"></a>
+<a id="__codelineno-8-10" name="__codelineno-8-10" href="#__codelineno-8-10"></a><span class="k">for</span> <span class="n">sceneobject</span> <span class="ow">in</span> <span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="p">:</span>
+<a id="__codelineno-8-11" name="__codelineno-8-11" href="#__codelineno-8-11"></a>    <span class="nb">print</span><span class="p">(</span><span class="n">sceneobject</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+<a id="__codelineno-8-12" name="__codelineno-8-12" href="#__codelineno-8-12"></a>
+<a id="__codelineno-8-13" name="__codelineno-8-13" href="#__codelineno-8-13"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">selection</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+</code></pre></div>
+<p>Each effective mutation publishes one complete selection change. Duplicate
+objects and operations that leave the selection unchanged publish nothing.
+Use <code>selection.objects</code> for ordered scene objects and <code>selection.guids</code> for
+their ordered stable identifiers. Selection is transient Viewer state: it is
+not stored on scene objects and does not participate in scene or configuration
+serialization.</p>
+<p>Annotations use a separate runtime selection and never enter spatial transform
+commands:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">Color</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">TextAnnotation</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">entry</span> <span class="o">=</span> <span class="n">viewer</span><span class="o">.</span><span class="n">scene</span><span class="o">.</span><span class="n">add_annotation</span><span class="p">(</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">TextAnnotation</span><span class="p">(</span><span class="s2">"Result"</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)),</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>    <span class="n">name</span><span class="o">=</span><span class="s2">"Result label"</span><span class="p">,</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>    <span class="n">label_background</span><span class="o">=</span><span class="n">Color</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.75</span><span class="p">),</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">label_background_padding</span><span class="o">=</span><span class="mf">3.0</span><span class="p">,</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="p">)</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">annotation_selection</span><span class="o">.</span><span class="n">replace</span><span class="p">((</span><span class="n">entry</span><span class="p">,))</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="n">viewer</span><span class="o">.</span><span class="n">refresh_annotations</span><span class="p">((</span><span class="n">entry</span><span class="p">,))</span>
+</code></pre></div>
+<p><code>SceneAnnotation.label_background</code> and
+<code>SceneAnnotation.label_background_padding</code> are durable presentation. They
+apply to text and distance labels; padding is nonnegative and measured in
+logical pixels. Arrow entries accept only the transparent default because they
+have no label. A background change uses the annotation-only refresh path and
+does not alter semantic text, anchors, units, values, or precision.</p>
+<p>Interactive Viewer completion of a new persistent distance dimension resolves
+an enabled background from the effective scheme: <code>#FAFAFAE6</code> for light or
+<code>#10161BE6</code> for dark, with two logical pixels of padding. This is a narrow
+acquisition default. Core construction, programmatic <code>add_annotation</code>, existing
+serialized dimensions, and explicit values retain their previous behavior.
+The resolved background is concrete and does not change after a later scheme
+switch.</p>
+<p><code>viewer.scene.annotations</code> preserves durable collection order independently of
+the scene hierarchy. <code>viewer.state.annotation_selection</code> is transient and
+unserialized. The <strong>Annotations</strong> tab owns annotation naming, visibility,
+removal, distance-style editing, and optional label-background controls for
+text-bearing annotations; the <strong>Scene</strong> tab and spatial selection remain
+unchanged. The Label Background group maps a disabled checkbox to
+<code>label_background=None</code>, edits alpha-aware color and nonnegative logical-pixel
+padding when enabled, blocks editor signals during synchronization, and
+refreshes only the affected annotation. Arrow, unresolved-data, no-selection,
+and multiple-selection states hide the group.</p>
+<p>For exactly one selected entry bound to a <code>DistanceDimension</code>, Annotations also
+owns a separate <strong>Measurement Format</strong> group. It trims Coordinate Unit input,
+maps blank input to <code>None</code>, and assigns Display Precision through Core's
+validated 0–15 property. A changed value refreshes only that annotation with
+<code>viewer.refresh_annotations((entry,))</code>; synchronization blocks editor signals,
+and Escape in the unit editor restores the durable value without invoking
+global deselection. No selection, multiple selection, non-distance items, and
+unresolved data bindings hide the group. An associative dimension with
+geometrically unresolved anchors remains editable when its semantic data item
+is still bound.</p>
+<p>These durable per-dimension values do not update
+<code>viewer.config.measurement</code>. <strong>Grid and Units</strong> continues to supply transient
+formatting and snapshots for dimensions created afterward. No unit conversion,
+bulk editing, spatial-buffer rebuild, or generic property-editor path is
+involved. An explicit semantic label remains a verbatim override of generated
+value, precision, and unit text, but it does not bypass format validation.</p>
+<p>The same single-dimension details surface owns <strong>Spatial Layout</strong>. It replaces
+the complete immutable-value-style <code>DistanceDimensionLayout</code> atomically from a
+finite signed offset and either three finite world-normal components or three
+blank fields. Field traversal retains partial drafts; <strong>Apply Layout</strong> is the
+only commit boundary. Partial normals, non-finite values, and invalid
+application restore the durable layout without refresh. Successful application
+calls <code>viewer.refresh_annotations((entry,))</code> once and never rebuild spatial
+buffers.
+The derived status follows the accepted order: zero displacement, unresolved
+anchor, coincident anchors, missing normal, zero normal, parallel normal, then
+resolved. Rendering includes measured anchors and displaced endpoints in
+annotation bounds, keeps the measured value tied to the original anchors, and
+uses no camera-dependent fallback.</p>
+<p>Spatial and annotation selections may coexist. Sidebar tab changes preserve
+both, object picking changes only spatial selection, and annotation-list
+interaction changes only annotation selection. Outside an active measurement,
+an unmodified empty viewport click clears both selections and Ctrl-clicking
+empty background changes neither. Escape cancels an active measurement first
+and otherwise clears both selections.</p>
+<p>Delete remains focus-owned. Annotation-list and annotation-detail focus remove
+selected annotations, while Scene-tree and renderer focus remove selected
+scene objects. Menu invocation follows the active Scene or Annotations tab and
+does not dispatch deletion from Data. Text and numeric editors retain local
+Delete behavior.
+Neither operation crosses the collection boundary when both selections exist.</p>
+<p>Default menu and sidebar structures live in <code>compas_viewer.uidefinitions</code>.
+They refer to command IDs rather than importing callbacks, keeping UI
+composition separate from serialization. The fixed geometry hierarchy belongs
+to <strong>Scene → Add</strong>; Measure continues to own interactive acquisition. The
+built-in right sidebar has three stable content domains: <strong>Scene</strong> for the
+spatial hierarchy and object details, <strong>Data</strong> for the flat referenced-item
+projection, and <strong>Annotations</strong> for the ordered annotation list and annotation
+details. Dynamic detail updates do not resize or rebuild unrelated domains.
+Camera, Display, and Grid and Units belong to one separate, Viewer-owned,
+modeless <strong>Viewer Settings</strong> window rather than a content domain.</p>
+<p>Data is a read-only Viewer projection, not a store. It walks spatial objects
+in hierarchy order followed by annotations in collection order, deduplicates
+their item GUIDs, and resolves bound instances only through
+<code>scene.item_store</code>. Unresolved GUIDs remain rows and no resolver is invoked.
+Its local selection is not part of <code>ViewerState</code>. The modal Data Details
+dialog always starts with safe public constructor attributes without traversing
+<code>__data__</code>. A verified Core <code>Datastructure</code> adds its ordered public
+<code>attributes</code> mapping. Mesh and Graph then reuse lazy declared-domain tables
+with editing disabled in the established domain order. The tab contract is
+Parameters, General Attributes, then Vertices/Edges/Faces for Mesh or
+Nodes/Edges for Graph. Component columns remain limited to declared default
+mappings; sparse undeclared attributes are omitted. One failing value produces
+an unavailable marker without hiding the remaining entries. Refreshing this
+projection does not rebuild renderer buffers or change scene ownership.
+Scene owns a noncollapsible vertical splitter between its hierarchy and
+editable details. Annotations owns a separate noncollapsible splitter between
+its list and a vertically scrollable dimension-details area. Detail controls
+retain their natural size and spacing when the splitter is reduced, and the two
+splitter sizes remain independent. The Scene details
+area replaces the old inline information textbox with a fixed <strong>Details</strong>
+button. That button opens a main-window-owned, read-only modal snapshot for one
+or multiple selected objects; it is disabled for no selection. One-object
+snapshots contain ordered Identity, General Scene State, Type-Specific Scene
+State, and Represented Item Parameters sections. The type-specific section
+reads only the concrete type's declared <code>scene_state_fields()</code> in declaration
+order and uses <code>namespace.field</code> labels; it does not traverse arbitrary
+properties or unknown extension payloads. Unresolved items omit only the
+parameter section. Multiple-object snapshots retain their count, represented
+types, and names. Editable attributes remain in the sidebar, and constructing
+or reading the dialog never calls a setter or renderer refresh.
+The Viewer derives resolution controls from the normalized Core editable-field
+mapping and filters them by the represented producer. It does not define a
+second resolution field or alias: cones and cylinders expose U; spheres, tori,
+and capsules expose U and V; surfaces expose both; boxes and unknown shapes
+expose neither. Core callbacks validate integer minima and the capsule's even V
+constraint transactionally. A valid edit regenerates only the affected render
+helper's representation and bounds before topology buffers and the Scene tree
+are refreshed; the active editor is retained until its Qt signal callback has
+returned. U/V spin boxes commit typed text once rather than rebuilding for each
+keystroke. An invalid edit rolls back without a render or UI refresh. The
+analytic geometry remains unchanged, while the scene-owned U/V values survive
+scene serialization.
+Shape and surface controls present their existing <code>show_lines</code>, <code>linecolor</code>,
+and <code>linewidth</code> fields as wireframe settings; the durable field names are not
+changed. Visibility flags, opacity, point or vertex size, and line or edge
+width update only the affected settings-texture record with a current OpenGL
+context and request one redraw. They do not refresh object data, tessellate a
+parametric producer, or rebuild combined buffers. Color controls continue to
+use the appearance-data refresh path.
+The enclosing viewport splitter keeps the right sidebar non-collapsible, so
+its configured minimum width remains authoritative.</p>
+<p><code>GridUnitSetting</code> is the only built-in component for grid, unit, and precision
+controls. The retired <code>MeasurementSetting</code> item type and <code>"Units and
+Measurement"</code> section identifier have no compatibility alias.</p>
+<h2 id="transient-overlays-and-scalar-inspections">Transient overlays and scalar inspections<a class="headerlink" href="#transient-overlays-and-scalar-inspections" title="Permanent link">&para;</a></h2>
+<p>Viewer-owned screen overlays remain outside Scene, picking, and serialization.
+<code>ScreenTextOverlay</code> stores text, a normalized viewport position, horizontal and
+vertical alignment, color, and optional label background with nonnegative
+logical-pixel padding. <code>(0, 0)</code> is the top-left corner and <code>(1, 1)</code> is the
+bottom-right. The background alpha controls opacity and <code>None</code> remains
+transparent. Add and remove instances through <code>viewer.add_overlay</code> and
+<code>viewer.remove_overlay</code>; the initial contract has no interactive placement,
+management UI, or persistence.</p>
+<p><code>viewer.inspect_selected_area()</code> and <code>viewer.inspect_selected_volume()</code> are
+UI-independent scalar operations. They require exactly one spatially selected
+scene object and use its represented item's public <code>area</code> or <code>volume</code> method or
+property. The methods return a finite nonnegative world-coordinate scalar.
+Command callbacks alone format the current declared <code>unit²</code> or <code>unit³</code>, apply
+display precision, and show result or error dialogs.</p>
+<p>Scalar inspection uses the complete inherited world transformation. Area is
+scaled exactly only for rigid, reflected, or uniformly scaled transformations;
+non-uniform scale, shear, and projective transformations are rejected. Volume
+uses the absolute determinant of an affine transformation's linear part and
+rejects projective transformations. Missing APIs, unresolved items,
+<code>NotImplementedError</code>, and <code>None</code> results are unsupported. Other backend
+exceptions remain operation failures. Render tessellations are never an
+implicit measurement fallback.</p>
+<p>Both operations clear active or retained distance inspection before
+validation, but retain no scalar-measurement state and do not modify Scene,
+either selection, annotations, serialization, or transform history.</p>
+<h2 id="compas-plugin-discovery">COMPAS plugin discovery<a class="headerlink" href="#compas-plugin-discovery" title="Permanent link">&para;</a></h2>
+<p>The package exposes its COMPAS plugin module through a project entry point:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="k">[project.entry-points.</span><span class="s2">"compas.plugins"</span><span class="k">]</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="n">compas_viewer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"compas_viewer.plugins"</span>
+</code></pre></div>
+<p><code>compas_viewer.plugins</code> registers Viewer <code>draw</code> and <code>clear</code> operations for
+spatial scene objects and <code>SceneAnnotation</code> entries in the <code>factories</code> plugin
+category. Plugin discovery imports neither Qt nor OpenGL.
+<code>Viewer</code> also ensures these operations are registered during startup for source
+checkouts without installed entry-point metadata.</p>
+<p>An external distribution should expose its own plugin module through the same entry-point group rather than relying on import side effects.</p>
+<h2 id="add-support-for-a-data-or-geometry-type">Add support for a data or geometry type<a class="headerlink" href="#add-support-for-a-data-or-geometry-type" title="Permanent link">&para;</a></h2>
+<p>Register <code>draw</code> and <code>clear</code> operations for the stable semantic scene-object type
+from a lightweight COMPAS plugin. Keep imports of the render implementation
+inside the operation functions. Operation functions receive the owning scene,
+the stable scene object, and the explicit application runtime. <code>draw</code> returns
+opaque runtime handles; <code>clear</code> receives those handles for deterministic
+cleanup.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">plugin</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="nd">@plugin</span><span class="p">(</span><span class="n">category</span><span class="o">=</span><span class="s2">"factories"</span><span class="p">)</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">register_scene_operations</span><span class="p">():</span>
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">GeometryObject</span>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_scene_operation</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">landmark_viewer.operations</span><span class="w"> </span><span class="kn">import</span> <span class="n">clear_landmark</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">landmark_viewer.operations</span><span class="w"> </span><span class="kn">import</span> <span class="n">draw_landmark</span>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a>    <span class="n">register_scene_operation</span><span class="p">(</span><span class="s2">"Viewer"</span><span class="p">,</span> <span class="n">GeometryObject</span><span class="p">,</span> <span class="s2">"draw"</span><span class="p">,</span> <span class="n">draw_landmark</span><span class="p">)</span>
+<a id="__codelineno-11-12" name="__codelineno-11-12" href="#__codelineno-11-12"></a>    <span class="n">register_scene_operation</span><span class="p">(</span><span class="s2">"Viewer"</span><span class="p">,</span> <span class="n">GeometryObject</span><span class="p">,</span> <span class="s2">"clear"</span><span class="p">,</span> <span class="n">clear_landmark</span><span class="p">)</span>
+</code></pre></div>
+<p>Every stable scene object exposes its referenced object through <code>item</code>. Viewer
+runtime implementation classes are private and are not extension points.</p>
+<p>In the opt-in Core Scene viewport, Viewer dispatches a bound <code>Brep</code> to its
+private <code>BrepRenderer</code>. The renderer prepares face, edge, and vertex channels
+from the BRep and reads placement and appearance from the owning Scene object.
+The display applies channel visibility and associates picking with the owning
+object's GUID. The viewport uploads and draws the channels in batches. Two
+occurrences of shared geometry use their own transforms and appearance.</p>
+<h2 id="contribute-contextual-object-settings">Contribute contextual object settings<a class="headerlink" href="#contribute-contextual-object-settings" title="Permanent link">&para;</a></h2>
+<p>Viewer builds its object inspector from the stable scene object's
+<code>editable_attributes()</code> inventory. A package can filter that inventory or
+replace an attribute's data-side update callback for one visualization
+context. Contributions contain no widgets, labels, form metadata, represented
+item parameters, or rendering callbacks.</p>
+<p>Register contributions from a lightweight COMPAS plugin:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas.plugins</span><span class="w"> </span><span class="kn">import</span> <span class="n">plugin</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="nd">@plugin</span><span class="p">(</span><span class="n">category</span><span class="o">=</span><span class="s2">"factories"</span><span class="p">)</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">register_scene_attribute_contributions</span><span class="p">():</span>
+<a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">compas.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">ShapeObject</span>
+<a id="__codelineno-12-7" name="__codelineno-12-7" href="#__codelineno-12-7"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer.forms</span><span class="w"> </span><span class="kn">import</span> <span class="n">REMOVE_EDITABLE_ATTRIBUTE</span>
+<a id="__codelineno-12-8" name="__codelineno-12-8" href="#__codelineno-12-8"></a>    <span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer.forms</span><span class="w"> </span><span class="kn">import</span> <span class="n">register_scene_attribute_contribution</span>
+<a id="__codelineno-12-9" name="__codelineno-12-9" href="#__codelineno-12-9"></a>
+<a id="__codelineno-12-10" name="__codelineno-12-10" href="#__codelineno-12-10"></a>    <span class="n">register_scene_attribute_contribution</span><span class="p">(</span>
+<a id="__codelineno-12-11" name="__codelineno-12-11" href="#__codelineno-12-11"></a>        <span class="n">context</span><span class="o">=</span><span class="s2">"Viewer"</span><span class="p">,</span>
+<a id="__codelineno-12-12" name="__codelineno-12-12" href="#__codelineno-12-12"></a>        <span class="n">sceneobject_type</span><span class="o">=</span><span class="n">ShapeObject</span><span class="p">,</span>
+<a id="__codelineno-12-13" name="__codelineno-12-13" href="#__codelineno-12-13"></a>        <span class="n">contribution</span><span class="o">=</span><span class="s2">"example.shape"</span><span class="p">,</span>
+<a id="__codelineno-12-14" name="__codelineno-12-14" href="#__codelineno-12-14"></a>        <span class="n">attributes</span><span class="o">=</span><span class="p">{</span>
+<a id="__codelineno-12-15" name="__codelineno-12-15" href="#__codelineno-12-15"></a>            <span class="s2">"u"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+<a id="__codelineno-12-16" name="__codelineno-12-16" href="#__codelineno-12-16"></a>            <span class="s2">"opacity"</span><span class="p">:</span> <span class="n">REMOVE_EDITABLE_ATTRIBUTE</span><span class="p">,</span>
+<a id="__codelineno-12-17" name="__codelineno-12-17" href="#__codelineno-12-17"></a>        <span class="p">},</span>
+<a id="__codelineno-12-18" name="__codelineno-12-18" href="#__codelineno-12-18"></a>    <span class="p">)</span>
+</code></pre></div>
+<p><code>None</code> selects ordinary scene-object assignment. The explicit removal marker
+hides an inherited editable attribute. Viewer infers Boolean, number, text,
+and color controls from current values, omits unsupported values, and owns the
+render-data rebuild, redraw, and inspector refresh after successful mutation.
+Represented-item parameters remain on the separate parameter form path.</p>
+<h2 id="render-data-lifecycle">Render-data lifecycle<a class="headerlink" href="#render-data-lifecycle" title="Permanent link">&para;</a></h2>
+<p>The Viewer internally creates render data, bounds, and the instance color used
+for picking. Its four internal render-data channels are:</p>
+<ul>
+<li><code>_points_data</code></li>
+<li><code>_lines_data</code></li>
+<li><code>_frontfaces_data</code></li>
+<li><code>_backfaces_data</code></li>
+</ul>
+<p>Each populated channel contains positions, colors, and element indices.</p>
+<p>The buffer manager combines these values into shared OpenGL buffers. Backend
+operations and runtime state own GPU lifecycle decisions; stable scene objects
+remain graphics-free.</p>
+<p>Public integrations synchronize changes through four categorized Viewer
+operations:</p>
+<ul>
+<li><code>refresh_geometry(objects=None)</code> regenerates render data and rebuilds
+  combined geometry buffers. Use it after represented coordinates or topology
+  change.</li>
+<li><code>refresh_appearance(objects=None)</code> updates appearance data and display
+  settings without a full geometry rebuild.</li>
+<li><code>refresh_transform(objects=None)</code> updates local transform buffers and cached
+  world bounds for the requested objects and their descendants without
+  rebuilding geometry.</li>
+<li><code>refresh_hierarchy()</code> reconstructs transient render helpers, parent indices,
+  picking state, selection membership, and buffers after hierarchy changes.</li>
+<li><code>refresh_annotations(entries=None)</code> refreshes only annotation graphics and
+  repaints the annotation layer; it never rebuilds shared spatial buffers.</li>
+</ul>
+<p><code>None</code> means all current targets for the corresponding object- or
+annotation-scoped operation. Direct
+external transformation mutation followed by <code>refresh_transform</code> invalidates
+edit history because the Viewer lacks a transaction for the earlier value.
+Hierarchy refresh also invalidates edit history. Geometry and appearance
+refresh preserve it.</p>
+<p>Use <code>Viewer.transform_objects</code> when a transformation should be atomic,
+immediately synchronized, and reversible. It materializes and validates every
+target before mutation, removes duplicate targets without changing their input
+order, and accepts only objects from the current scene. For each object, one
+world-space delta $\Delta$ is applied to its captured world transformation
+$W_i$:</p>
+<p>$$
+W_i' = \Delta W_i
+$$</p>
+<p>The new local transformation is derived through the inverse captured parent
+world transformation. A request containing both an ancestor and its descendant
+is rejected because their simultaneous group semantics are intentionally
+undefined.</p>
+<p><code>Viewer.set_mesh_vertex_position</code> records the before and after coordinates of
+one vertex in mesh-local space. Replay validates the Scene object, its mesh
+binding, and the expected vertex state before updating geometry. Vertex edits
+and object transforms replay in order through <code>Viewer.undo</code> and <code>Viewer.redo</code>.
+Opening a different Scene starts a fresh edit history. Browsing a recorded
+revision keeps the same draft and its Undo and Redo stacks available for when
+the user returns. The opt-in Viewer maintains the working document before it
+has a save destination. Explicit revisions capture the Scene and the data
+versions it references. Save publishes the draft and captured history together
+through the document's atomic file index.</p>
+<h2 id="selection-and-picking">Selection and picking<a class="headerlink" href="#selection-and-picking" title="Permanent link">&para;</a></h2>
+<p>The transparent face pass orders each batch's visible translucent occurrences
+from back to front using their transformed face bounds and the current camera.
+Each occurrence contributes its back and front face channels together. The
+pass keeps depth testing against opaque geometry and uses the same camera
+ordering for authored face alpha, object opacity, and Ghosted mode.</p>
+<p>The renderer assigns a unique instance color to each selectable scene object. Picking renders or reads those colors rather than relying on geometric ray intersections. Consequently:</p>
+<ul>
+<li>Every selectable object must contribute a valid instance color.</li>
+<li>Point and line widths affect their visible picking footprint.</li>
+<li>Directional window selection compares colors within the rectangle with colors in the complete instance map to distinguish fully contained objects from intersections.</li>
+</ul>
+<p>After changing scene hierarchy through an external integration, call
+<code>viewer.refresh_hierarchy()</code> so object indices, transforms, settings, picking
+colors, selection, and edit history remain synchronized. After changing
+represented topology without changing the hierarchy, call
+<code>viewer.refresh_geometry(...)</code> instead.</p>
+<h2 id="ui-components">UI components<a class="headerlink" href="#ui-components" title="Permanent link">&para;</a></h2>
+<p>Components wrap Qt widgets and share access to the active viewer through <code>Base</code>. Common bound controls include:</p>
+<ul>
+<li><code>BooleanToggle</code></li>
+<li><code>ChoiceEdit</code></li>
+<li><code>ColorPicker</code></li>
+<li><code>NumberEdit</code></li>
+<li><code>TextEdit</code></li>
+</ul>
+<p>Commands that navigate the built-in sidebar use its closed content-domain API:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">ui</span><span class="o">.</span><span class="n">sidebar</span><span class="o">.</span><span class="n">set_current_tab</span><span class="p">(</span><span class="s2">"Data"</span><span class="p">)</span>
+</code></pre></div>
+<p><code>set_current_tab</code> accepts only <code>"Scene"</code>, <code>"Data"</code>, or <code>"Annotations"</code> and
+raises <code>ValueError</code> for unsupported identifiers. Components should use this
+boundary instead of reaching into the sidebar's internal layouts.</p>
+<p>Viewer settings use one separate composition and navigation path:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">ui</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">viewer</span><span class="o">.</span><span class="n">ui</span><span class="o">.</span><span class="n">settings</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="s2">"Camera"</span><span class="p">)</span>
+</code></pre></div>
+<p><code>show</code> accepts <code>None</code>, <code>"Camera"</code>, <code>"Display"</code>, or <code>"Grid and Units"</code>. It
+refreshes all configured sections from current Viewer state, shows and raises
+the same modeless window, and optionally focuses one section. Unsupported
+identifiers raise <code>ValueError</code>. Closing hides the owned window; closing the
+main Viewer releases it. Window visibility, geometry, scroll position, and
+focused section remain transient. Settings-window Escape hides only that
+window, while editor-local Escape remains local and the main window retains
+its measurement-cancel and deselection behavior.</p>
+<p>Default sidebar and settings definitions are separate:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer</span><span class="w"> </span><span class="kn">import</span> <span class="n">Viewer</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">compas_viewer.uidefinitions</span><span class="w"> </span><span class="kn">import</span> <span class="n">default_settings_items</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">settings_items</span> <span class="o">=</span> <span class="n">default_settings_items</span><span class="p">()</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">viewer</span> <span class="o">=</span> <span class="n">Viewer</span><span class="p">(</span><span class="n">settings_items</span><span class="o">=</span><span class="n">settings_items</span><span class="p">)</span>
+</code></pre></div>
+<p><code>viewer.sidebar_items</code> composes content only. <code>viewer.settings_items</code> composes
+Camera, Display, and Grid and Units in that fixed built-in order. The old
+System sidebar identifier and <code>focus_system_section</code> path are not aliases. Pass
+custom <code>sidebar_items</code> or <code>settings_items</code> during construction. Viewer
+shallow-copies the definitions and consumes them while building the UI; later
+list mutation does not recompose an existing Viewer, and there is no live
+reload operation. Composition must be supplied on the first <code>Viewer(...)</code>
+construction in a process. Subsequent calls return the existing singleton and
+ignore new composition inputs. Use a fresh process and application lifecycle
+for a different composition unless a future reset mechanism is approved.</p>
+<p><code>Container(..., compact=True)</code> applies the shared compact sidebar policy: content margins, row margins, spacing, size policy, and maximum row height. Use this for inspector-style forms instead of repeating layout constants.</p>
+<p>The scene-object parameter dialog intentionally edits only writable scalar constructor parameters. Extend <code>ParameterForm</code> with explicit editors and conversion rules for structured values such as <code>Point</code>, <code>Vector</code>, <code>Frame</code>, and <code>Color</code>; do not parse arbitrary executable input.</p>
+<p><code>DatastructureAttributes</code> is an opt-in Viewer-owned inspector for element data;
+it is not part of the default sidebar. Add <code>{"type":
+"DatastructureAttributes"}</code> to a setup-time <code>sidebar_items</code> list passed to the
+first Viewer construction in the process; the explicitly configured inspector
+appears in the <strong>Scene</strong> domain. The inspector discovers the established Mesh and
+Graph element APIs and uses ordered <code>default_*_attributes</code> dictionaries as its
+column contract. Each tab uses a lazy <code>QAbstractTableModel</code>: it snapshots
+element keys for row lookup but fetches cell values through singular attribute
+accessors when Qt requests them.</p>
+<p>Element edits and resets use singular setters and unsetters. Do not replace
+them with bulk attribute methods: an empty bulk key collection can mean all
+elements in the datastructure API. The component conservatively rebuilds render
+data after successful mutations. Table selection remains local to the table;
+viewport element selection and undo require their separately approved
+architectures.</p>
+<h2 id="configuration-changes-and-runtime-state">Configuration changes and runtime state<a class="headerlink" href="#configuration-changes-and-runtime-state" title="Permanent link">&para;</a></h2>
+<p><code>viewer.state</code> is the single observable source for viewer-wide UI state. Its
+dotted paths refer to values in the persistent configuration backing store:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"renderer.show_grid"</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">set</span><span class="p">(</span><span class="s2">"renderer.rendermode"</span><span class="p">,</span> <span class="s2">"wireframe"</span><span class="p">)</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">viewer</span><span class="o">.</span><span class="n">state</span><span class="o">.</span><span class="n">toggle</span><span class="p">(</span><span class="s2">"ui.sidebar.show"</span><span class="p">)</span>
+</code></pre></div>
+<p>State changes update the configuration and publish a Qt signal. Menus, display
+controls, component visibility, the viewport, and the renderer subscribe to
+the declared paths they own and update immediately. <code>ViewerState</code> is not a
+general extension namespace. Use <code>viewer.state</code> for supported runtime changes;
+direct nested configuration assignment is intended for setup before
+constructing the viewer, and replacing <code>viewer.config</code> is unsupported.</p>
+<p>Bound controls that assign a configuration attribute before their callback can
+call <code>viewer.state.notify(path)</code> to publish the resulting value.</p>
+<p>For coupled settings, prefer a method on the owning runtime object. <code>Viewer.set_appearance</code>, renderer view changes, and grid rebuilding are examples of boundaries where a plain dataclass assignment is insufficient.</p>
+<h2 id="images-and-animation">Images and animation<a class="headerlink" href="#images-and-animation" title="Permanent link">&para;</a></h2>
+<p><code>Viewer.save_image</code> and <code>Viewer.record_animation</code> can create output without entering the visible interactive event loop. Internally, Qt still needs an exposed native surface for <code>QOpenGLWidget</code>; the viewer temporarily creates an off-screen surface and restores the widget state afterward.</p>
+<p>When adding output features:</p>
+<ul>
+<li>Restore widget sizes and visibility in <code>finally</code> blocks.</li>
+<li>Process Qt events before reading the framebuffer.</li>
+<li>Keep deterministic frame updates separate from encoding.</li>
+<li>Validate dimensions, frame rate, output suffix, and loop count before allocating frames.</li>
+</ul>
+<h2 id="tests">Tests<a class="headerlink" href="#tests" title="Permanent link">&para;</a></h2>
+<p>Test public behavior at the narrowest layer that owns it:</p>
+<ul>
+<li>Configuration serialization and migration in config tests.</li>
+<li>Registry resolution and duplicate handling without constructing a GUI.</li>
+<li>Qt components using <code>QT_QPA_PLATFORM=offscreen</code> when practical.</li>
+<li>Scene-object render data without a live OpenGL context where possible.</li>
+<li>Renderer and lifecycle behavior through focused integration tests.</li>
+</ul>
+<p>Always finish a change with:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>.
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>format<span class="w"> </span>--check<span class="w"> </span>.
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>uv<span class="w"> </span>run<span class="w"> </span>pyright
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a><span class="nv">QT_QPA_PLATFORM</span><span class="o">=</span>offscreen<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>pytest<span class="w"> </span>-q
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>git<span class="w"> </span>diff<span class="w"> </span>--check
+</code></pre></div>
+<p>Build documentation changes strictly:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="nv">QT_QPA_PLATFORM</span><span class="o">=</span>offscreen<span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span>mkdocs<span class="w"> </span>build<span class="w"> </span>--strict
+</code></pre></div>
+<p>See <a href="../building-docs/">Building the Documentation</a> for local preview,
+navigation, snippets, assets, API pages, CI, and troubleshooting.</p>
+<h2 id="documentation-conventions">Documentation conventions<a class="headerlink" href="#documentation-conventions" title="Permanent link">&para;</a></h2>
+<p>Public Python APIs use MkDocs-compatible NumPy-style docstrings. Types belong in annotations and return types, not repeated in parameter descriptions. Except for one-line docstrings, leave a blank line before the closing quotes.</p>
+<p>Examples in Markdown should be executable or clearly focused fragments. Reuse repository files with the snippets extension when an example has a corresponding <code>.py</code> source:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>from compas.geometry import Box
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>from compas.scene import TextAnnotation
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>from compas_viewer import Viewer
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>viewer = Viewer(_standalone_viewport=True)
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>group = viewer.scene.add_group(name="Cross")
+<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>group.add(Box(5, 1, 1), name="Horizontal")
+<a id="__codelineno-19-9" name="__codelineno-19-9" href="#__codelineno-19-9"></a>group.add(Box(1, 5, 1), name="Vertical")
+<a id="__codelineno-19-10" name="__codelineno-19-10" href="#__codelineno-19-10"></a>viewer.scene.add_annotation(TextAnnotation("Grouped objects", (3, 0, 0), height=32), name="Label")
+<a id="__codelineno-19-11" name="__codelineno-19-11" href="#__codelineno-19-11"></a>viewer.show()
+</code></pre></div>
+<p>Keep tutorials task-oriented, examples focused on one capability, and the API reference generated from source docstrings.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../user-guide/" class="md-footer__link md-footer__link--prev" aria-label="Previous: User Guide">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                User Guide
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../building-docs/" class="md-footer__link md-footer__link--next" aria-label="Next: Building the Documentation">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Building the Documentation
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; COMPAS Association
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.footer", "navigation.sections", "navigation.tabs", "navigation.top", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>
