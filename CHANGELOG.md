@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+### Changed
+
+### Removed
+
+
+## [3.0.0] 2026-12-10
+
+### Added
+
 * The opt-in viewport starts each Scene with a working document and revision
   history. Add Revision captures a snapshot before or after the first save.
   Switching revisions preserves the working draft, and Save Scene writes the
