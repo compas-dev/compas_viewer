@@ -19,6 +19,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtGui import QSurfaceFormat
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import QRubberBand
+from PySide6.QtWidgets import QWidget
 
 from compas.colors import Color
 from compas.scene import ComponentAnchor
@@ -76,6 +77,11 @@ if TYPE_CHECKING:
     from .renderer import RenderMode
     from .renderer import ViewMode
 
+    # Backends add the real Qt widget next to the shared base.
+    _Widget = QWidget
+else:
+    _Widget = object
+
 
 def _viewport_surface_format() -> QSurfaceFormat:
     surface_format = QSurfaceFormat()
@@ -86,13 +92,18 @@ def _viewport_surface_format() -> QSurfaceFormat:
     return surface_format
 
 
-class Viewport(QOpenGLWidget):
-    """Display independently replaceable batches using the same drawing path."""
+class ViewportBase(_Widget):
+    """Hold the drawings, camera and interaction shared by the viewport backends.
 
-    mouse_released = Signal(object)
-    mouse_moved = Signal(object)
-    selection_box_released = Signal(QPoint, QPoint)
-    camera_changed = Signal()
+    A backend combines this class with a Qt widget, declares the signals, and
+    implements `_create_batch` and `_pick_pixels`.
+
+    """
+
+    mouse_released: Signal
+    mouse_moved: Signal
+    selection_box_released: Signal
+    camera_changed: Signal
 
     _NAVIGATION_BUTTONS = Qt.MouseButton.RightButton | Qt.MouseButton.MiddleButton
 
@@ -105,7 +116,6 @@ class Viewport(QOpenGLWidget):
         _preview_startup: bool = True,
     ) -> None:
         super().__init__()
-        self.setFormat(_viewport_surface_format())
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self._selection_box_start: QPoint | None = None
@@ -139,8 +149,6 @@ class Viewport(QOpenGLWidget):
         self._backgroundcolor = Color.black()
         self._automatic_background = _automatic_background
 
-        self._grid: GridObject | None = None
-        self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
         self._drawings: dict[Hashable, tuple[Drawing, ...]] = {}
         self._buffers: dict[Hashable, BufferManager] = {}
         self._world_annotations: dict[Hashable, tuple[WorldAnnotationRenderObject, ...]] = {}
@@ -149,19 +157,6 @@ class Viewport(QOpenGLWidget):
         self._transform_updates: dict[Hashable, set[Drawing]] = {}
         self._position_updates: dict[Hashable, list[tuple[Drawing, str, NDArray[np.intp], tuple[float, float, float]]]] = {}
         self._settings_dirty: dict[Hashable, set[Drawing]] = {}
-        self._vao = 0
-        self._shaders: list[Shader] = []
-        self._annotation_shaders: dict[str, Shader] = {}
-
-    @property
-    def shader_world_arrow(self) -> Shader:
-        """Return the current annotation line program."""
-        return self._annotation_shader("arrowoverlay")
-
-    @property
-    def shader_world_text(self) -> Shader:
-        """Return the current annotation text program."""
-        return self._annotation_shader("tag")
 
     def set_drawings(
         self,
@@ -319,6 +314,160 @@ class Viewport(QOpenGLWidget):
         red, green, blue = pixels[0]
         return int(red), int(green), int(blue)
 
+    def mousePressEvent(self, event: "QMouseEvent") -> None:
+        """Start camera navigation or a Shift-modified primary selection box."""
+        if event.button() & self._NAVIGATION_BUTTONS:
+            self._navigation_position = event.position()
+            event.accept()
+        elif event.button() == Qt.MouseButton.LeftButton and event.modifiers() == Qt.KeyboardModifier.ShiftModifier:
+            self._selection_box_start = event.position().toPoint()
+            event.accept()
+        else:
+            super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: "QMouseEvent") -> None:
+        """Navigate the camera, update the selection rectangle, or deliver hover."""
+        if self._selection_box_start is not None:
+            self._selection_box.setGeometry(QRect(self._selection_box_start, event.position().toPoint()).normalized())
+            self._selection_box.show()
+            event.accept()
+        elif (previous := self._navigation_position) is not None and event.buttons() & self._NAVIGATION_BUTTONS:
+            self._navigation_position = event.position()
+            delta = self._navigation_position - previous
+            event.accept()
+            if not delta.isNull():
+                if event.buttons() & Qt.MouseButton.MiddleButton or event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                    self.camera.pan(delta.x(), delta.y())
+                elif self.view in {"perspective", "ortho"}:
+                    self.camera.rotate(delta.x(), delta.y())
+                else:
+                    return
+                self._camera_updated()
+        else:
+            self._navigation_position = None
+            self.mouse_moved.emit(event)
+            super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: "QMouseEvent") -> None:
+        """Deliver a primary click or completed box to the viewport's consumer."""
+        if event.button() & self._NAVIGATION_BUTTONS:
+            self._navigation_position = event.position() if event.buttons() & self._NAVIGATION_BUTTONS else None
+            event.accept()
+            return
+        if event.button() != Qt.MouseButton.LeftButton:
+            super().mouseReleaseEvent(event)
+            return
+        if (start := self._selection_box_start) is None:
+            self.mouse_released.emit(event)
+        else:
+            self._selection_box_start = None
+            self._selection_box.hide()
+            end = event.position().toPoint()
+            if abs((end.x() - start.x()) * (end.y() - start.y())) > 4:
+                self.selection_box_released.emit(start, end)
+        event.accept()
+
+    def wheelEvent(self, event: "QWheelEvent") -> None:
+        """Zoom around the camera target using mouse or trackpad scrolling."""
+        pixels, angle = event.pixelDelta().y(), event.angleDelta().y()
+        if not pixels and not angle:
+            event.ignore()
+            return
+
+        camera = self.camera
+        steps = pixels / 40 if pixels else angle / 120
+        # Combine fractional wheel steps without allowing a large delta to cross the target.
+        factor = (1 - camera.zoomdelta) ** min(20.0, max(-20.0, steps))
+        distance = min(camera.far * camera.scale / 2, max(camera.near * camera.scale * 2, camera.distance * factor))
+        if distance != camera.distance:
+            camera.distance = distance
+            self._camera_updated()
+        event.accept()
+
+    def _camera_updated(self) -> None:
+        self.camera_changed.emit()
+        self.update()
+
+    def _upload_drawings(self) -> None:
+        for source in tuple(self._dirty):
+            previous = self._buffers.get(source)
+            drawings = self._drawings.get(source)
+            if drawings:
+                replacement = self._create_batch()
+                for entry in drawings:
+                    replacement.add_object(entry)
+                replacement.create_buffers()
+                self._buffers[source] = replacement
+            else:
+                self._buffers.pop(source, None)
+            if previous is not None:
+                previous.clear()
+            self._dirty.remove(source)
+
+        for source, changes in self._position_updates.items():
+            buffers = self._buffers[source]
+            for drawing, channel, rows, position in changes:
+                buffers.update_positions(drawing, channel, rows, position)
+        self._position_updates.clear()
+
+        for source, drawings in self._transform_updates.items():
+            if buffers := self._buffers.get(source):
+                for drawing in drawings:
+                    buffers.update_object_transform(drawing)
+        self._transform_updates.clear()
+        for source, drawings in self._settings_dirty.items():
+            if buffers := self._buffers.get(source):
+                for drawing in drawings:
+                    buffers.update_object_settings(drawing)
+        self._settings_dirty.clear()
+
+    def _create_batch(self) -> BufferManager:
+        """Return an empty batch that uploads to this backend."""
+        raise NotImplementedError
+
+    def _pick_pixels(self, *regions: QRect) -> "list[NDArray[np.uint8]]":
+        """Read clipped logical regions from the same depth-tested instance pass."""
+        raise NotImplementedError
+
+    def _acquire_snap_buffers(self, area: QRect) -> "tuple[NDArray[np.uint8], NDArray[np.float32]]":
+        """Read instance colors and window depths for snapping, top row first."""
+        raise NotImplementedError
+
+
+class Viewport(ViewportBase, QOpenGLWidget):
+    """Display independently replaceable batches using the same drawing path."""
+
+    mouse_released = Signal(object)
+    mouse_moved = Signal(object)
+    selection_box_released = Signal(QPoint, QPoint)
+    camera_changed = Signal()
+
+    def __init__(
+        self,
+        *,
+        lighted: bool = False,
+        state: "ViewerState | None" = None,
+        _automatic_background: "Callable[[], Color] | None" = None,
+        _preview_startup: bool = True,
+    ) -> None:
+        super().__init__(lighted=lighted, state=state, _automatic_background=_automatic_background, _preview_startup=_preview_startup)
+        self.setFormat(_viewport_surface_format())
+        self._grid: GridObject | None = None
+        self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
+        self._vao = 0
+        self._shaders: list[Shader] = []
+        self._annotation_shaders: dict[str, Shader] = {}
+
+    @property
+    def shader_world_arrow(self) -> Shader:
+        """Return the current annotation line program."""
+        return self._annotation_shader("arrowoverlay")
+
+    @property
+    def shader_world_text(self) -> Shader:
+        """Return the current annotation text program."""
+        return self._annotation_shader("tag")
+
     def _pick_pixels(self, *regions: QRect) -> "list[NDArray[np.uint8]]":
         """Read clipped logical regions from the same depth-tested instance pass."""
         areas = [region.intersected(self.rect()) for region in regions]
@@ -407,80 +556,6 @@ class Viewport(QOpenGLWidget):
         self._release_gl()
         super().closeEvent(event)
 
-    def mousePressEvent(self, event: "QMouseEvent") -> None:
-        """Start camera navigation or a Shift-modified primary selection box."""
-        if event.button() & self._NAVIGATION_BUTTONS:
-            self._navigation_position = event.position()
-            event.accept()
-        elif event.button() == Qt.MouseButton.LeftButton and event.modifiers() == Qt.KeyboardModifier.ShiftModifier:
-            self._selection_box_start = event.position().toPoint()
-            event.accept()
-        else:
-            super().mousePressEvent(event)
-
-    def mouseMoveEvent(self, event: "QMouseEvent") -> None:
-        """Navigate the camera, update the selection rectangle, or deliver hover."""
-        if self._selection_box_start is not None:
-            self._selection_box.setGeometry(QRect(self._selection_box_start, event.position().toPoint()).normalized())
-            self._selection_box.show()
-            event.accept()
-        elif (previous := self._navigation_position) is not None and event.buttons() & self._NAVIGATION_BUTTONS:
-            self._navigation_position = event.position()
-            delta = self._navigation_position - previous
-            event.accept()
-            if not delta.isNull():
-                if event.buttons() & Qt.MouseButton.MiddleButton or event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-                    self.camera.pan(delta.x(), delta.y())
-                elif self.view in {"perspective", "ortho"}:
-                    self.camera.rotate(delta.x(), delta.y())
-                else:
-                    return
-                self._camera_updated()
-        else:
-            self._navigation_position = None
-            self.mouse_moved.emit(event)
-            super().mouseMoveEvent(event)
-
-    def mouseReleaseEvent(self, event: "QMouseEvent") -> None:
-        """Deliver a primary click or completed box to the viewport's consumer."""
-        if event.button() & self._NAVIGATION_BUTTONS:
-            self._navigation_position = event.position() if event.buttons() & self._NAVIGATION_BUTTONS else None
-            event.accept()
-            return
-        if event.button() != Qt.MouseButton.LeftButton:
-            super().mouseReleaseEvent(event)
-            return
-        if (start := self._selection_box_start) is None:
-            self.mouse_released.emit(event)
-        else:
-            self._selection_box_start = None
-            self._selection_box.hide()
-            end = event.position().toPoint()
-            if abs((end.x() - start.x()) * (end.y() - start.y())) > 4:
-                self.selection_box_released.emit(start, end)
-        event.accept()
-
-    def wheelEvent(self, event: "QWheelEvent") -> None:
-        """Zoom around the camera target using mouse or trackpad scrolling."""
-        pixels, angle = event.pixelDelta().y(), event.angleDelta().y()
-        if not pixels and not angle:
-            event.ignore()
-            return
-
-        camera = self.camera
-        steps = pixels / 40 if pixels else angle / 120
-        # Combine fractional wheel steps without allowing a large delta to cross the target.
-        factor = (1 - camera.zoomdelta) ** min(20.0, max(-20.0, steps))
-        distance = min(camera.far * camera.scale / 2, max(camera.near * camera.scale * 2, camera.distance * factor))
-        if distance != camera.distance:
-            camera.distance = distance
-            self._camera_updated()
-        event.accept()
-
-    def _camera_updated(self) -> None:
-        self.camera_changed.emit()
-        self.update()
-
     def _initialize_gl(self) -> None:
         self._vao = int(GL.glGenVertexArrays(1))
         try:
@@ -511,39 +586,6 @@ class Viewport(QOpenGLWidget):
                 self._draw_world_annotations()
         finally:
             GL.glBindVertexArray(0)
-
-    def _upload_drawings(self) -> None:
-        for source in tuple(self._dirty):
-            previous = self._buffers.get(source)
-            drawings = self._drawings.get(source)
-            if drawings:
-                replacement = BufferManager(_dynamic_face_opacity=True, _line_point_priority=True)
-                for entry in drawings:
-                    replacement.add_object(entry)
-                replacement.create_buffers()
-                self._buffers[source] = replacement
-            else:
-                self._buffers.pop(source, None)
-            if previous is not None:
-                previous.clear()
-            self._dirty.remove(source)
-
-        for source, changes in self._position_updates.items():
-            buffers = self._buffers[source]
-            for drawing, channel, rows, position in changes:
-                buffers.update_positions(drawing, channel, rows, position)
-        self._position_updates.clear()
-
-        for source, drawings in self._transform_updates.items():
-            if buffers := self._buffers.get(source):
-                for drawing in drawings:
-                    buffers.update_object_transform(drawing)
-        self._transform_updates.clear()
-        for source, drawings in self._settings_dirty.items():
-            if buffers := self._buffers.get(source):
-                for drawing in drawings:
-                    buffers.update_object_settings(drawing)
-        self._settings_dirty.clear()
 
     def _draw_batches(self, width: int, height: int, *, is_instance: bool = False, measurement: bool = False) -> None:
         projection = self.camera.projection(width, height)
@@ -704,6 +746,9 @@ class Viewport(QOpenGLWidget):
         GL.glBindVertexArray(0)
         GL.glDeleteVertexArrays(1, [self._vao])
         self._vao = 0
+
+    def _create_batch(self) -> BufferManager:
+        return BufferManager(_dynamic_face_opacity=True, _line_point_priority=True)
 
 
 class SceneDisplay:
