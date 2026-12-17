@@ -64,6 +64,9 @@ def _viewport_contract(report: Path) -> None:
     face, edge, vertex = (0, 0, 0), (0, -1, 0), (-1, -1, 0)
     check({face: Color.blue(), edge: Color.green(), vertex: Color.red(), (3, 0, 0.5): Color.yellow(), (0, 3, 0): Color.black()})
 
+    # Two layers at 40% cover 64%. Blending uses display colors, as in OpenGL, not linear light.
+    check({(-3, 0, 0.5): Color(0.0, 0.64, 0.64)})
+
     def pick(*point: float):
         return display.pick(*pixel(Point(*point)))
 

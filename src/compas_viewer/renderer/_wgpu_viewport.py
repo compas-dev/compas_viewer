@@ -7,6 +7,8 @@ from typing import cast
 
 import numpy as np
 import pygfx as gfx
+import wgpu
+from pygfx.renderers.wgpu.engine.update import ensure_wgpu_object
 from PySide6.QtCore import QPoint
 from PySide6.QtCore import QRect
 from PySide6.QtCore import Qt
@@ -18,6 +20,7 @@ from PySide6.QtWidgets import QWidget
 from compas.colors import Color
 from compas_viewer.scene.gridobject import GridObject
 
+from ._drawing_data import Drawing
 from ._viewport import ViewportBase
 from ._wgpu_batch import BatchObject
 from ._wgpu_batch import FaceMaterial
@@ -74,8 +77,8 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
     Each Qt paint event renders offscreen and paints the image, so overlays
     compose with the scene and Qt alone decides when to draw.
 
-    World annotations, arrowheads of vector glyphs, and the priority of point
-    markers over line ends are not drawn yet.
+    World annotations, and the priority of point markers over line ends, are
+    not drawn yet.
 
     """
 
@@ -99,6 +102,7 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
         self._released = False
         self._renderer: gfx.WgpuRenderer | None = None
         self._renderer_size = (0, 0)
+        self._target: gfx.Texture | None = None
         self._pick_renderer: gfx.WgpuRenderer | None = None
         self._pick_size = (0, 0, 1)
         self._gfx_camera = _Camera()
@@ -107,6 +111,7 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
         self._translucent_faces = FaceMaterial(translucent=True)
         self._lines = LineMaterial(alpha_mode="auto")
         self._points = PointMaterial(alpha_mode="auto")
+        self._grid_lines = LineMaterial(alpha_mode="blend", depth_write=False)
         self._display_materials = (self._opaque_faces, self._translucent_faces, self._lines, self._points)
         self._pick_faces = FaceMaterial(pick=True)
         self._pick_lines = LineMaterial(pick=True, alpha_mode="solid")
@@ -155,7 +160,8 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
             return QImage()
         if self._renderer is None or self._renderer_size != size:
             self._renderer_size = size
-            self._renderer = gfx.WgpuRenderer(gfx.Texture(dim=2, size=(*size, 1), format="rgba8unorm"), pixel_scale=1, enable_events=False)
+            self._target = gfx.Texture(dim=2, size=(*size, 1), format="rgba8unorm", usage=wgpu.TextureUsage.COPY_SRC)
+            self._renderer = gfx.WgpuRenderer(self._target, pixel_scale=1, enable_events=False)
         self._sync_scene()
         self._sync_display()
         # The texture has no logical size of its own; give screen-space sizes the widget's.
@@ -164,9 +170,12 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
             self._renderer.render(self._display_root, self._gfx_camera)
         finally:
             self._gfx_camera.clear_view_offset()
-        pixels = self._renderer.snapshot()
+        # The renderer's own snapshot would convert the colors, see `_wgpu_batch`.
+        texture = {"texture": ensure_wgpu_object(self._target), "origin": (0, 0, 0)}
+        layout = {"bytes_per_row": 4 * size[0], "rows_per_image": size[1]}
+        pixels = self._renderer.device.queue.read_texture(texture, layout, (*size, 1))
         # QImage keeps a reference to the buffer. The scene is opaque, so Qt need not blend.
-        return QImage(pixels.data, *size, 4 * size[0], QImage.Format.Format_RGBX8888)
+        return QImage(pixels, *size, 4 * size[0], QImage.Format.Format_RGBX8888)
 
     def _sync_scene(self) -> None:
         """Upload changed drawings and mirror the batches as pygfx objects."""
@@ -229,7 +238,8 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
                 obj.visible = mode not in {"wireframe", "ghosted"}
             for obj in group.translucent_faces:
                 obj.visible = mode == "ghosted" or (mode != "wireframe" and group.batch.has_translucent_faces)
-        background = gfx.Color(self.backgroundcolor.rgba)
+        # pygfx converts this color to linear light, so start from what that undoes.
+        background = gfx.Color.from_physical(*self.backgroundcolor.rgb)
         if self._background.color_bottom_left != background:
             self._background.set_colors(background)
         self._sync_grid(config)
@@ -244,11 +254,11 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
             if self._grid is not None:
                 self._display_root.remove(self._grid)
             source = GridObject(gridmode=config.gridmode, framesize=config.gridsize, show_framez=config.show_gridz, linecolor=config.gridcolor)
-            positions, colors, _ = source._read_lines_data()
-            geometry = gfx.Geometry(positions=np.array(positions, dtype=np.float32), colors=np.array([color.rgba for color in cast("list[Color]", colors)], dtype=np.float32))
+            batch = WgpuBatch()
+            batch.add_object(Drawing(_lines_data=source._read_lines_data(), show_lines=True))
+            batch.create_buffers()
             # The grid is a backdrop: it never hides geometry.
-            material = gfx.LineSegmentMaterial(thickness=1, color_mode="vertex", depth_write=False)
-            grid = gfx.Line(geometry, material, render_order=-1)
+            grid = BatchObject(batch.geometries["_lines_data"], self._grid_lines, render_order=-1)
             self._display_root.add(grid)
             self._grid, self._grid_settings = grid, settings
         self._grid.visible = True

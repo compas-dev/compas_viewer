@@ -3,6 +3,9 @@
 Geometry stays merged, as in the OpenGL backend. Every vertex carries an object
 index that looks up the object's transform and settings in storage buffers, so a
 batch takes one draw per channel however many objects it holds.
+
+Shaders write display colors without converting them to linear light. Blending
+then matches the OpenGL backend, and the viewport reads the result unconverted.
 """
 
 from typing import TYPE_CHECKING
@@ -42,7 +45,7 @@ class _BatchMaterial(gfx.Material):
     )
 
     def __init__(self, *, pick: bool = False, **kwargs: Any) -> None:
-        super().__init__(depth_compare="<=", pick_write=pick, **kwargs)
+        super().__init__(**{"depth_compare": "<=", "pick_write": pick, **kwargs})
         self.pick = pick
 
     def set(self, **values: Any) -> None:
@@ -144,6 +147,10 @@ class _BatchShader(BaseShader):
         self["use_normals"] = normals is not None
         if normals is not None:
             bindings.append(Binding("s_normals", storage, normals, wgpu.ShaderStage.VERTEX))
+        arrowheads = getattr(geometry, "arrowheads", None)
+        self["use_arrowheads"] = arrowheads is not None
+        if arrowheads is not None:
+            bindings.append(Binding("s_arrowheads", storage, arrowheads, wgpu.ShaderStage.VERTEX))
         self["pick"] = material.pick
         self["translucent"] = getattr(material, "translucent", False)
         group = dict(enumerate(bindings))
@@ -174,12 +181,43 @@ class FaceShader(_BatchShader):
         return (
             _COMMON
             + """
+$$ if use_arrowheads
+// Turn an arrowhead towards the camera. The tip has a zero offset, and the two base
+// corners hold the vector from the base to the tip and their signed width.
+fn arrowhead_corner(base: vec4<f32>, base_to_tip: vec3<f32>, width_scale: f32) -> vec4<f32> {
+    let head_length = length(base_to_tip);
+    if (head_length == 0.0) { return base; }
+    let tip = base.xyz + base_to_tip;
+    var projected_base = base.xy;
+    if (u_stdinfo.projection_transform[3][3] == 0.0 && base.z < -1e-6 && tip.z < -1e-6) {
+        // Keep the base aligned with the shaft endpoint in perspective.
+        projected_base *= tip.z / base.z;
+    }
+    let shaft = tip.xy - projected_base;
+    let projected_length = length(shaft);
+    let along = select(vec2<f32>(0.0, 1.0), shaft / max(projected_length, 1e-12), projected_length > 1e-5 * head_length);
+    let across = vec2<f32>(-along.y, along.x);
+    // An end-on view still needs a triangle with nonzero screen area.
+    let height = max(projected_length, 0.25 * head_length);
+    return vec4<f32>(tip.xy - along * height + across * (width_scale * height), tip.z, base.w);
+}
+$$ endif
+
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
     let vertex = i32(load_s_indices(i32(index)));
     let object = u32(load_s_objects(vertex));
     let visible = s_settings[object].visible;
-    let view_pos = vertex_to_view(vertex, object);
+    var view_pos = vertex_to_view(vertex, object);
+    var unlit = 0.0;
+    $$ if use_arrowheads
+    let arrowhead = load_s_arrowheads(vertex);
+    if (arrowhead.w != 0.0) {
+        let model_view = u_stdinfo.cam_transform * s_transforms[object];
+        view_pos = arrowhead_corner(view_pos, (model_view * vec4<f32>(arrowhead.xyz, 0.0)).xyz, arrowhead.w);
+        unlit = 1.0;
+    }
+    $$ endif
     var normal = vec3<f32>(0.0);
     $$ if use_normals
     // The cofactor matrix transforms normals under any affine transform, reflections included.
@@ -191,6 +229,7 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
     varyings.position = vec4<f32>(select(NOWHERE, u_stdinfo.projection_transform * view_pos, visible.x * visible.w > 0.0));
     varyings.view_pos = vec3<f32>(view_pos.xyz);
     varyings.normal = vec3<f32>(normal);
+    varyings.unlit = f32(unlit);
     varyings.color = vec4<f32>(display_color(load_s_colors(vertex), object, true));
     varyings.id = u32(instance_id(object));
     return varyings;
@@ -212,13 +251,13 @@ fn fs_main(varyings: Varyings) -> FragmentOutput {
     if (alpha < 1.0) { discard; }
     $$ endif
     var rgb = varyings.color.rgb;
-    if (u_material.lighted > 0) {
+    if (u_material.lighted > 0 && varyings.unlit == 0.0) {
         let smooth_normal = varyings.normal;
         let normal = normalize(select(flat_normal, smooth_normal, dot(smooth_normal, smooth_normal) > 0.0));
         let light = select(normalize(-varyings.view_pos), vec3<f32>(0.0, 0.0, 1.0), u_material.orthographic > 0);
         rgb *= max(dot(normal, light), 0.0);
     }
-    out.color = vec4<f32>(srgb2physical(rgb), alpha);
+    out.color = vec4<f32>(rgb, alpha);
     $$ endif
     return out;
 }
@@ -299,7 +338,7 @@ fn fs_main(varyings: Varyings) -> FragmentOutput {
     let margin = half_pixel();
     let coverage = clamp((varyings.radius + margin - abs(stroke.y)) / (2.0 * margin), 0.0, 1.0);
     if (coverage == 0.0) { discard; }
-    out.color = vec4<f32>(srgb2physical(varyings.color.rgb), varyings.color.a * coverage);
+    out.color = vec4<f32>(varyings.color.rgb, varyings.color.a * coverage);
     $$ endif
     return out;
 }
@@ -360,7 +399,7 @@ fn fs_main(varyings: Varyings) -> FragmentOutput {
     let margin = half_pixel();
     let coverage = clamp((varyings.radius + margin - distance) / (2.0 * margin), 0.0, 1.0);
     if (coverage == 0.0) { discard; }
-    out.color = vec4<f32>(srgb2physical(varyings.color.rgb), varyings.color.a * coverage);
+    out.color = vec4<f32>(varyings.color.rgb, varyings.color.a * coverage);
     $$ endif
     return out;
 }
@@ -408,6 +447,8 @@ class WgpuBatch(BufferManager):
             )
             if (normals := self.face_normals.get(channel)) is not None:
                 geometry.normals = gfx.Buffer(normals.reshape(-1, 3))
+        if self.arrowheads is not None and (geometry := self.geometries.get("_frontfaces_data")) is not None:
+            geometry.arrowheads = gfx.Buffer(self.arrowheads.reshape(-1, 4))
         if self.measurement_point_elements.size:
             points = self.geometries["_points_data"]
             self.measurement_geometry = gfx.Geometry(
