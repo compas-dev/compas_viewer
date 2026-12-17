@@ -89,7 +89,6 @@ if TYPE_CHECKING:
 
     from compas.typing import PointLike
     from compas_viewer._scene_document import _ItemReader
-    from compas_viewer.renderer._wgpu_viewport import WgpuViewport
     from compas_viewer.renderer.camera import Camera
     from compas_viewer.renderer.renderer import ViewMode
 
@@ -111,14 +110,19 @@ _CONTENT_PALETTE = {
 _DEFAULT_STANDALONE_VIEWPORT = False
 
 
-def _viewport_class(backend: str) -> "type[Viewport | WgpuViewport]":
-    """Select the opt-in viewport, importing pygfx only when it is used."""
+def _viewport_class(backend: str) -> type[Viewport]:
+    """Select the opt-in viewport, importing pygfx only when it is used.
+
+    The wgpu viewport offers what the Viewer uses of the opt-in viewport. It has
+    no OpenGL context, which only the default renderer's scene path needs.
+
+    """
     if backend == "opengl":
         return Viewport
     if backend == "wgpu":
         from compas_viewer.renderer._wgpu_viewport import WgpuViewport
 
-        return WgpuViewport
+        return cast("type[Viewport]", WgpuViewport)
     raise ValueError(f"Unknown viewport backend {backend!r}. Use 'opengl' or 'wgpu'.")
 
 
@@ -266,7 +270,7 @@ class Viewer(Singleton):
         return self._config
 
     @property
-    def renderer(self) -> "Renderer | Viewport | WgpuViewport":
+    def renderer(self) -> Renderer | Viewport:
         """The active drawing widget for camera, display modes, and repainting.
 
         Use the Viewer refresh methods to synchronize edits to scene content.
@@ -332,7 +336,7 @@ class Viewer(Singleton):
         return self.scene
 
     @property
-    def _drawing_widget(self) -> "Renderer | Viewport | WgpuViewport":
+    def _drawing_widget(self) -> Renderer | Viewport:
         viewport = getattr(self, "_slice_viewport", None)
         return viewport if viewport is not None else self.ui.viewport.renderer
 

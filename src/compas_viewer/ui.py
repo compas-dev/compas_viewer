@@ -13,7 +13,6 @@ from .components.viewport import ViewPort
 
 if TYPE_CHECKING:
     from compas_viewer.renderer._viewport import Viewport
-    from compas_viewer.renderer._wgpu_viewport import WgpuViewport
 
 
 class UI(Base):
@@ -25,7 +24,7 @@ class UI(Base):
 
     """
 
-    def __init__(self, drawing_widget: "Viewport | WgpuViewport | None" = None) -> None:
+    def __init__(self, drawing_widget: "Viewport | None" = None) -> None:
         """Construct the main interface and the initially hidden settings window."""
         self.window = MainWindow()
         self.menubar = MenuBar(self.window)

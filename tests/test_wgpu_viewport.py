@@ -113,7 +113,7 @@ def _viewport_contract(report: Path) -> None:
 
 
 def _viewer_contract(report: Path) -> None:
-    """Click an object in the complete Viewer, then close its window."""
+    """Select, edit and export in the complete Viewer, then close its window."""
     from PySide6.QtCore import QPoint
     from PySide6.QtCore import Qt
     from PySide6.QtCore import QTimer
@@ -122,6 +122,7 @@ def _viewer_contract(report: Path) -> None:
     from compas.geometry import Box
     from compas.geometry import Point
     from compas_viewer import Viewer
+    from compas_viewer.commands import delete_selected
     from compas_viewer.renderer._wgpu_viewport import WgpuViewport
 
     viewer = Viewer(_standalone_viewport=True, _viewport_backend="wgpu")
@@ -131,6 +132,11 @@ def _viewer_contract(report: Path) -> None:
     frames = []
     viewport.frameSwapped.connect(lambda: frames.append(None))
     selected = []
+    edited = []
+
+    def pick():
+        QTest.qWait(50)
+        return viewer._scene_display.pick(viewport.width() // 2, viewport.height() // 2)
 
     def interact() -> None:
         try:
@@ -138,12 +144,22 @@ def _viewer_contract(report: Path) -> None:
             assert projected is not None
             QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=QPoint(round(projected.x), round(projected.y)))
             selected.extend(viewer.state.selection.guids)
+            # A taller box in front of the first is drawn, then deleted.
+            tower = viewer.scene.add(Box(1, 1, 6))
+            assert pick() is tower
+            viewer.state.selection.replace((tower,))
+            delete_selected(viewer)
+            assert pick() is box
+            assert not viewport.grabFramebuffer().isNull()
+            viewer.scene.clear()
+            QTest.qWait(50)
+            edited.append(True)
         finally:
             viewer.ui.window.widget.close()
 
     QTimer.singleShot(1000, interact)
     viewer.show()
-    assert selected == [box.guid]
+    assert selected == [box.guid] and edited
     assert frames and not viewport.isValid()
     report.write_text(json.dumps({"status": "passed"}))
 
