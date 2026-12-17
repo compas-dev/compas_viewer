@@ -89,6 +89,7 @@ if TYPE_CHECKING:
 
     from compas.typing import PointLike
     from compas_viewer._scene_document import _ItemReader
+    from compas_viewer.renderer._wgpu_viewport import WgpuViewport
     from compas_viewer.renderer.camera import Camera
     from compas_viewer.renderer.renderer import ViewMode
 
@@ -108,6 +109,17 @@ _CONTENT_PALETTE = {
     },
 }
 _DEFAULT_STANDALONE_VIEWPORT = False
+
+
+def _viewport_class(backend: str) -> "type[Viewport | WgpuViewport]":
+    """Select the opt-in viewport, importing pygfx only when it is used."""
+    if backend == "opengl":
+        return Viewport
+    if backend == "wgpu":
+        from compas_viewer.renderer._wgpu_viewport import WgpuViewport
+
+        return WgpuViewport
+    raise ValueError(f"Unknown viewport backend {backend!r}. Use 'opengl' or 'wgpu'.")
 
 
 class Viewer(Singleton):
@@ -185,7 +197,9 @@ class Viewer(Singleton):
             lambda guid: self._document.annotation(guid),
         )
         self._slice_viewport = (
-            Viewport(state=self.state, _automatic_background=lambda: self._content_color("viewport"), _preview_startup=not _DEFAULT_STANDALONE_VIEWPORT)
+            _viewport_class(kwargs.get("_viewport_backend", "opengl"))(
+                state=self.state, _automatic_background=lambda: self._content_color("viewport"), _preview_startup=not _DEFAULT_STANDALONE_VIEWPORT
+            )
             if standalone_viewport
             else None
         )

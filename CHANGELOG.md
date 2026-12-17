@@ -9,7 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added an experimental wgpu backend for the opt-in viewport, built on pygfx,
+  which is installed separately. It draws faces, edges, points and the grid,
+  and supports selection, picking and snapping. World annotations are not drawn yet.
+
 ### Changed
+
+* Separated the opt-in viewport's camera, interaction and drawing updates from
+  its OpenGL backend.
 
 ### Removed
 

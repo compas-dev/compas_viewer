@@ -1,0 +1,175 @@
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("pygfx")
+
+
+def _viewport_contract(report: Path) -> None:
+    """Exercise drawing, picking and snapping on a hidden wgpu widget."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+
+    from compas.colors import Color
+    from compas.datastructures import Mesh
+    from compas.geometry import Box
+    from compas.geometry import Frame
+    from compas.geometry import Point
+    from compas.geometry import Translation
+    from compas.scene import Scene
+    from compas_viewer.config import Config
+    from compas_viewer.renderer._viewport import SceneDisplay
+    from compas_viewer.renderer._wgpu_viewport import WgpuViewport
+    from compas_viewer.state import ViewerState
+
+    config = Config()
+    config.renderer.rendermode = "shaded"
+    config.renderer.show_grid = False
+    config.renderer.backgroundcolor = Color.black()
+    config.renderer.selectioncolor = Color.from_hex("#FF6A00")
+    state = ViewerState(config)
+    app = QApplication([])
+    viewport = WgpuViewport(state=state)
+    viewport.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    viewport.resize(480, 360)
+    viewport.show()
+    app.processEvents()
+
+    def pixel(point: Point) -> tuple[int, int]:
+        projected = viewport.project_point(point)
+        assert projected is not None
+        return int(projected.x), int(projected.y)
+
+    def check(expected: dict[tuple[float, float, float], Color]) -> None:
+        image = viewport.grabFramebuffer()
+        scale = viewport.devicePixelRatioF()
+        for point, color in expected.items():
+            x, y = pixel(Point(*point))
+            assert image.pixelColor(round(x * scale), round(y * scale)).getRgb()[:3] == pytest.approx(color.rgb255, abs=2), point
+
+    display = SceneDisplay(viewport)
+    scene = Scene()
+    quad = Mesh.from_vertices_and_faces([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [(0, 1, 2, 3)])
+    mesh = scene.add(quad, show_edges=True, show_vertices=True, facecolor=Color.blue(), edgecolor=Color.green(), vertexcolor=Color.red(), edgewidth=6, vertexsize=14)
+    box = scene.add(Box(1, 1, 1, frame=Frame([3, 0, 0], [1, 0, 0], [0, 1, 0])), surfacecolor=Color.yellow(), show_lines=False)
+    ghost = scene.add(Box(1, 1, 1, frame=Frame([-3, 0, 0], [1, 0, 0], [0, 1, 0])), surfacecolor=Color.cyan(), show_lines=False, opacity=0.4)
+    display.attach(scene)
+    viewport.camera.distance = 5
+
+    face, edge, vertex = (0, 0, 0), (0, -1, 0), (-1, -1, 0)
+    check({face: Color.blue(), edge: Color.green(), vertex: Color.red(), (3, 0, 0.5): Color.yellow(), (0, 3, 0): Color.black()})
+
+    def pick(*point: float):
+        return display.pick(*pixel(Point(*point)))
+
+    assert pick(0, 0, 0) is mesh
+    assert pick(3, 0, 0.5) is box
+    assert pick(-3, 0, 0.5) is ghost
+    assert pick(0, 3, 0) is None
+    # Picking widens the 6 pixel edge to 8, so one pixel beside it still hits.
+    x, y = pixel(Point(0, -1, 0))
+    assert display.pick(x, y + 3) is mesh
+    assert display.pick(x, y + 6) is None
+
+    everything = QPoint(0, 0), QPoint(479, 359)
+    assert display.pick_box(*everything) == (mesh, box, ghost)
+
+    x, y = pixel(Point(1, 1, 0))
+    snap = display.query_snap_context_at((x + 4, y + 2), 12).winner
+    assert snap is not None and tuple(snap.point) == pytest.approx((1, 1, 0))
+
+    highlight = config.renderer.selectioncolor
+    display.set_selected((mesh.guid,))
+    check({face: highlight, edge: highlight.contrast, vertex: highlight.contrast})
+    state.set("renderer.rendermode", "wireframe")
+    check({face: Color.black(), edge: highlight, vertex: highlight, (3, 0, 0.5): Color.black()})
+    state.set("renderer.rendermode", "shaded")
+    display.set_selected(())
+
+    # Moving or hiding an object updates its row, not the batch.
+    batch = viewport._buffers[display._source]
+    box.transformation = Translation.from_vector([0, 2, 0])
+    display.refresh_transforms((box,))
+    check({(3, 2, 0.5): Color.yellow(), (3, 0, 0.5): Color.black()})
+    assert pick(3, 2, 0.5) is box
+    mesh.show = False
+    display.refresh_object_settings(mesh, "show", settings_only=True)
+    check({face: Color.black()})
+    assert pick(0, 0, 0) is None
+    assert viewport._buffers[display._source] is batch
+
+    display.attach(None)
+    check({(3, 2, 0.5): Color.black()})
+    assert not viewport._groups
+
+    viewport.close()
+    assert not viewport.isValid() and viewport.get_closed()
+    report.write_text(json.dumps({"status": "passed"}))
+
+
+def _viewer_contract(report: Path) -> None:
+    """Click an object in the complete Viewer, then close its window."""
+    from PySide6.QtCore import QPoint
+    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QTimer
+    from PySide6.QtTest import QTest
+
+    from compas.geometry import Box
+    from compas.geometry import Point
+    from compas_viewer import Viewer
+    from compas_viewer.renderer._wgpu_viewport import WgpuViewport
+
+    viewer = Viewer(_standalone_viewport=True, _viewport_backend="wgpu")
+    box = viewer.scene.add(Box(2, 2, 2))
+    viewport = viewer.renderer
+    assert isinstance(viewport, WgpuViewport)
+    frames = []
+    viewport.frameSwapped.connect(lambda: frames.append(None))
+    selected = []
+
+    def interact() -> None:
+        try:
+            projected = viewport.project_point(Point(0.2, 0.2, 1))
+            assert projected is not None
+            QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=QPoint(round(projected.x), round(projected.y)))
+            selected.extend(viewer.state.selection.guids)
+        finally:
+            viewer.ui.window.widget.close()
+
+    QTimer.singleShot(1000, interact)
+    viewer.show()
+    assert selected == [box.guid]
+    assert frames and not viewport.isValid()
+    # An open canvas keeps a timer thread that can crash the interpreter on exit.
+    assert viewport.get_closed()
+    report.write_text(json.dumps({"status": "passed"}))
+
+
+@pytest.mark.parametrize("contract", ["viewport", "viewer"])
+def test_wgpu_viewport(tmp_path, contract):
+    from wgpu import gpu
+
+    if not gpu.enumerate_adapters_sync():
+        pytest.skip("No wgpu adapter is available")
+    report = tmp_path / "wgpu-viewport.json"
+    result = subprocess.run(
+        [sys.executable, str(Path(__file__).resolve()), contract, str(report)], cwd=tmp_path, env=os.environ.copy(), capture_output=True, text=True, timeout=90, check=False
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(report.read_text()) == {"status": "passed"}
+
+
+def test_unknown_viewport_backend_is_rejected():
+    from compas_viewer.viewer import _viewport_class
+
+    with pytest.raises(ValueError, match="Unknown viewport backend 'vulkan'"):
+        _viewport_class("vulkan")
+
+
+if __name__ == "__main__":
+    {"viewport": _viewport_contract, "viewer": _viewer_contract}[sys.argv[1]](Path(sys.argv[2]))

@@ -74,6 +74,7 @@ if TYPE_CHECKING:
 
     from ._drawing import Drawing
     from ._drawing import _DrawingSettings
+    from ._wgpu_viewport import WgpuViewport
     from .renderer import RenderMode
     from .renderer import ViewMode
 
@@ -754,7 +755,9 @@ class Viewport(ViewportBase, QOpenGLWidget):
 class SceneDisplay:
     """Attach a Core scene as one independently managed viewport drawing."""
 
-    def __init__(self, viewport: Viewport, *, vectorsize: float = Config.vectorsize, annotation_selected: "Callable[[SceneAnnotation], bool] | None" = None) -> None:
+    def __init__(
+        self, viewport: "Viewport | WgpuViewport", *, vectorsize: float = Config.vectorsize, annotation_selected: "Callable[[SceneAnnotation], bool] | None" = None
+    ) -> None:
         self._viewport = viewport
         self._vectorsize = vectorsize
         self._annotation_selected = annotation_selected
