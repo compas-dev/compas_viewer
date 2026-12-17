@@ -266,7 +266,7 @@ class Viewer(Singleton):
         return self._config
 
     @property
-    def renderer(self) -> Renderer | Viewport:
+    def renderer(self) -> "Renderer | Viewport | WgpuViewport":
         """The active drawing widget for camera, display modes, and repainting.
 
         Use the Viewer refresh methods to synchronize edits to scene content.
@@ -332,7 +332,7 @@ class Viewer(Singleton):
         return self.scene
 
     @property
-    def _drawing_widget(self) -> Renderer | Viewport:
+    def _drawing_widget(self) -> "Renderer | Viewport | WgpuViewport":
         viewport = getattr(self, "_slice_viewport", None)
         return viewport if viewport is not None else self.ui.viewport.renderer
 

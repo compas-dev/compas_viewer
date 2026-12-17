@@ -40,6 +40,7 @@ from .sidebar import SideBarRight
 
 if TYPE_CHECKING:
     from compas_viewer.renderer._viewport import Viewport
+    from compas_viewer.renderer._wgpu_viewport import WgpuViewport
 
 
 class _ViewportMenuButton(QToolButton):
@@ -192,7 +193,7 @@ class _ViewportMenu(QMenu):
 class _OverlayCanvas(QWidget, Base):
     """Paint transient 2D feedback above the OpenGL renderer."""
 
-    def __init__(self, renderer: "Renderer | Viewport", parent: QWidget | None = None) -> None:
+    def __init__(self, renderer: "Renderer | Viewport | WgpuViewport", parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.renderer = renderer
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
@@ -369,13 +370,13 @@ class ViewPort(Component):
 
     """
 
-    def __init__(self, window: MainWindow, drawing_widget: "Viewport | None" = None) -> None:
+    def __init__(self, window: MainWindow, drawing_widget: "Viewport | WgpuViewport | None" = None) -> None:
         super().__init__()
         self.widget = QSplitter()
         self._renderer: Renderer | None = None
         if drawing_widget is None:
             self._renderer = Renderer()
-            self.drawing_widget: Renderer | Viewport = self._renderer
+            self.drawing_widget: Renderer | Viewport | WgpuViewport = self._renderer
         else:
             self.drawing_widget = drawing_widget
         self._canvas = _ViewportCanvas(self.drawing_widget)

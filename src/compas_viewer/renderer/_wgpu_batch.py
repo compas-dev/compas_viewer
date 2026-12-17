@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from numpy.typing import NDArray
 
 _FACES = ("_frontfaces_data", "_backfaces_data")
+_OPACITY = 9  # Position of the opacity in an object's flattened settings rows.
 
 
 class BatchObject(gfx.WorldObject):
@@ -380,7 +381,8 @@ class WgpuBatch(BufferManager):
     @property
     def has_translucent_faces(self) -> bool:
         """Whether any face needs the translucent pass."""
-        return any(self.elements[channel + "_transparent"].size for channel in _FACES) or any(row[2][1] < 1.0 for row in self.settings)
+        # Runs every frame, so it must not visit the objects in Python.
+        return any(self.elements[channel + "_transparent"].size for channel in _FACES) or bool((self._settings_data[:, _OPACITY] < 1.0).any())
 
     def _create_buffers(self) -> None:
         if not self.transforms:

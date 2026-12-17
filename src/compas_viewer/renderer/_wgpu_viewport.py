@@ -12,7 +12,8 @@ from PySide6.QtCore import QRect
 from PySide6.QtCore import Qt
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QImage
-from rendercanvas.qt import QRenderWidget
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QWidget
 
 from compas.colors import Color
 from compas_viewer.scene.gridobject import GridObject
@@ -37,15 +38,6 @@ if TYPE_CHECKING:
 
 # OpenGL clip space has depths from -w to w, WebGPU from 0 to w.
 _CLIP_DEPTH = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0.5, 0.5], [0, 0, 0, 1]], dtype=np.float64)
-
-
-class _Canvas(QRenderWidget):
-    """Draw on demand, and present through Qt so overlays compose with the scene."""
-
-    def __init__(self) -> None:
-        super().__init__(update_mode="ondemand", max_fps=120, vsync=False, present_method="bitmap")
-        # The viewer keeps its viewport until it is garbage collected, like any other widget.
-        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
 
 
 class _Camera(gfx.Camera):
@@ -76,8 +68,11 @@ class _BatchObjects:
     measurement: list[BatchObject] = field(default_factory=list)
 
 
-class WgpuViewport(ViewportBase, _Canvas):  # pyright: ignore[reportIncompatibleMethodOverride]
+class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatibleMethodOverride]
     """Display batches with wgpu instead of OpenGL.
+
+    Each Qt paint event renders offscreen and paints the image, so overlays
+    compose with the scene and Qt alone decides when to draw.
 
     World annotations, arrowheads of vector glyphs, and the priority of point
     markers over line ends are not drawn yet.
@@ -99,7 +94,11 @@ class WgpuViewport(ViewportBase, _Canvas):  # pyright: ignore[reportIncompatible
         _preview_startup: bool = True,
     ) -> None:
         super().__init__(lighted=lighted, state=state, _automatic_background=_automatic_background, _preview_startup=_preview_startup)
-        self._renderer: gfx.WgpuRenderer | None = gfx.WgpuRenderer(self, enable_events=False)
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._released = False
+        self._renderer: gfx.WgpuRenderer | None = None
+        self._renderer_size = (0, 0)
         self._pick_renderer: gfx.WgpuRenderer | None = None
         self._pick_size = (0, 0, 1)
         self._gfx_camera = _Camera()
@@ -122,30 +121,22 @@ class WgpuViewport(ViewportBase, _Canvas):  # pyright: ignore[reportIncompatible
         self._groups: dict[Hashable, _BatchObjects] = {}
         self._grid: gfx.WorldObject | None = None
         self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
-        self.request_draw(self._draw)
 
     def isValid(self) -> bool:
         """Return whether the viewport can draw."""
-        return self._renderer is not None
+        return not self._released
 
     def grabFramebuffer(self) -> QImage:
         """Render the current view to an image in physical pixels."""
-        ratio = self.devicePixelRatioF()
-        size = round(self.width() * ratio), round(self.height() * ratio)
-        renderer = gfx.WgpuRenderer(gfx.Texture(dim=2, size=(*size, 1), format="rgba8unorm"), pixel_scale=1, enable_events=False)
-        # The texture has no logical size of its own; give screen-space sizes the widget's.
-        self._gfx_camera.set_view_offset(self.width(), self.height(), 0, 0, self.width(), self.height())
-        try:
-            self._render(renderer)
-        finally:
-            self._gfx_camera.clear_view_offset()
-        pixels = np.ascontiguousarray(renderer.snapshot())
-        height, width = pixels.shape[:2]
-        return QImage(pixels.tobytes(), width, height, 4 * width, QImage.Format.Format_RGBA8888).copy()
+        return self._render_image().convertToFormat(QImage.Format.Format_RGB32)
 
     def paintEvent(self, event: "QPaintEvent") -> None:
-        """Present the last frame, then let overlays follow it."""
-        super().paintEvent(event)
+        """Render and paint the scene, then let overlays follow it."""
+        if self._released:
+            return
+        painter = QPainter(self)
+        painter.drawImage(self.rect(), self._render_image())
+        painter.end()
         self.frameSwapped.emit()
 
     def closeEvent(self, event: "QCloseEvent") -> None:
@@ -156,14 +147,26 @@ class WgpuViewport(ViewportBase, _Canvas):  # pyright: ignore[reportIncompatible
     def _create_batch(self) -> WgpuBatch:
         return WgpuBatch()
 
-    def _draw(self) -> None:
-        if self._renderer is not None and self.width() and self.height():
-            self._render(self._renderer)
-
-    def _render(self, renderer: gfx.WgpuRenderer) -> None:
+    def _render_image(self) -> QImage:
+        """Render the scene at physical resolution and download it."""
+        ratio = self.devicePixelRatioF()
+        size = round(self.width() * ratio), round(self.height() * ratio)
+        if self._released or not all(size):
+            return QImage()
+        if self._renderer is None or self._renderer_size != size:
+            self._renderer_size = size
+            self._renderer = gfx.WgpuRenderer(gfx.Texture(dim=2, size=(*size, 1), format="rgba8unorm"), pixel_scale=1, enable_events=False)
         self._sync_scene()
         self._sync_display()
-        renderer.render(self._display_root, self._gfx_camera)
+        # The texture has no logical size of its own; give screen-space sizes the widget's.
+        self._gfx_camera.set_view_offset(self.width(), self.height(), 0, 0, self.width(), self.height())
+        try:
+            self._renderer.render(self._display_root, self._gfx_camera)
+        finally:
+            self._gfx_camera.clear_view_offset()
+        pixels = self._renderer.snapshot()
+        # QImage keeps a reference to the buffer. The scene is opaque, so Qt need not blend.
+        return QImage(pixels.data, *size, 4 * size[0], QImage.Format.Format_RGBX8888)
 
     def _sync_scene(self) -> None:
         """Upload changed drawings and mirror the batches as pygfx objects."""
@@ -293,14 +296,15 @@ class WgpuViewport(ViewportBase, _Canvas):  # pyright: ignore[reportIncompatible
         return self._read_instances([area], measurement=True)[0]
 
     def _release_gl(self) -> None:
-        """Drop the GPU resources and stop scheduling frames.
+        """Drop the GPU resources.
 
         The name matches the OpenGL backend's hook. A released viewport cannot
         draw again.
 
         """
-        if self._renderer is None:
+        if self._released:
             return
+        self._released = True
         self._renderer = self._pick_renderer = None
         self._groups.clear()
         self._display_root.clear()
@@ -310,6 +314,3 @@ class WgpuViewport(ViewportBase, _Canvas):  # pyright: ignore[reportIncompatible
         self._buffers.clear()
         self._dirty.update(self._drawings)
         self._grid = None
-        # The window owns this widget, so its own close never reaches the canvas. Without
-        # this, rendercanvas's timer thread keeps posting to Qt while the interpreter exits.
-        self.close()
