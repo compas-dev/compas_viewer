@@ -28,13 +28,16 @@ from compas_viewer.scene.gridobject import GridObject
 
 from ._drawing_data import Drawing
 from ._viewport import ViewportBase
+from compas_viewer.scene.instances import Instances
 from ._wgpu_batch import BatchObject
 from ._wgpu_batch import FaceMaterial
+from ._wgpu_batch import InstancedObject
 from ._wgpu_batch import LineMaterial
 from ._wgpu_batch import PointMaterial
 from ._wgpu_batch import ShadowCatcher
 from ._wgpu_batch import ShadowCatcherMaterial
 from ._wgpu_batch import WgpuBatch
+from ._wgpu_batch import instanced_geometry
 from ._wgpu_batch import studio_environment
 
 if TYPE_CHECKING:
@@ -214,6 +217,8 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
         self._display_root.add(self._pygfx_lights, self._realistic_lights)
         self._pick_root = gfx.Scene()
         self._groups: dict[Hashable, _BatchObjects] = {}
+        # Instance sets per source: their GPU geometry and the objects that draw it.
+        self._instance_objects: dict[Hashable, list[tuple["Instances", gfx.Geometry, list[gfx.WorldObject]]]] = {}
         self._shadow_bounds: tuple[NDArray[np.float64], float] = (np.zeros(3), 1.0)
         self._grid: gfx.WorldObject | None = None
         self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
@@ -334,6 +339,50 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
             group.measurement.append(add(self._pick_root, batch.measurement_geometry, self._measurement_points, 2))
         return group
 
+    def set_instances(self, source: "Hashable", instances: "Iterable[tuple[Instances, int]]") -> None:
+        """Draw instance sets from their own arrays, each set in one instanced call."""
+        entries = tuple(instances)
+        for _, _, objects in self._instance_objects.pop(source, ()):
+            for obj in objects:
+                if obj.parent is not None:
+                    obj.parent.remove(obj)
+        mirrored = []
+        for item, first_pick_id in entries:
+            geometry = instanced_geometry(item, first_pick_id)
+            objects: list[gfx.WorldObject] = [
+                InstancedObject(geometry, self._opaque_faces, render_order=0),
+                InstancedObject(geometry, self._translucent_faces, render_order=3),
+            ]
+            self._display_root.add(*objects)
+            pick = InstancedObject(geometry, self._pick_faces, render_order=0)
+            self._pick_root.add(pick)
+            objects.append(pick)
+            mirrored.append((item, geometry, objects))
+            item._listen(self)
+        if mirrored:
+            self._instance_objects[source] = mirrored
+        super().set_instances(source, entries)
+
+    def _instances_changed(self, item: "Instances", rows: "slice | NDArray[np.intp] | None") -> None:
+        """Upload the rows of an instance set that changed."""
+        if rows is None:
+            start, stop = 0, len(item)
+        elif isinstance(rows, slice):
+            start, stop, _ = rows.indices(len(item))
+        else:
+            rows = np.asarray(rows)
+            if not rows.size:
+                return
+            start, stop = int(rows.min()), int(rows.max()) + 1
+        if stop <= start:
+            return
+        for entries in self._instance_objects.values():
+            for instances, geometry, _ in entries:
+                if instances is item:
+                    for name in ("transforms", "colors", "visible"):
+                        getattr(geometry, name).update_range(start, stop - start)
+        self.update()
+
     def _sync_display(self) -> None:
         """Apply the render mode, selection colors, background and grid."""
         config = self._state.config.renderer if self._state is not None else None
@@ -356,6 +405,10 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
             self._sync_shadows()
         if lighting:
             self._sync_lights()
+        for entries in self._instance_objects.values():
+            for _, _, (opaque, translucent, _pick) in entries:
+                opaque.visible = mode not in {"wireframe", "ghosted"}
+                translucent.visible = mode == "ghosted"
         for group in self._groups.values():
             for obj in group.opaque_faces:
                 obj.visible = mode not in {"wireframe", "ghosted"}

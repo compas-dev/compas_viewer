@@ -29,6 +29,8 @@ from compas_viewer.scene.buffermanager import BufferManager
 if TYPE_CHECKING:
     from numpy.typing import NDArray
 
+    from compas_viewer.scene.instances import Instances
+
 _FACES = ("_frontfaces_data", "_backfaces_data")
 _OPACITY = 9  # Position of the opacity in an object's flattened settings rows.
 
@@ -223,6 +225,19 @@ class _BatchShader(BaseShader):
         self["use_arrowheads"] = arrowheads is not None
         if arrowheads is not None:
             bindings.append(Binding("s_arrowheads", storage, arrowheads, wgpu.ShaderStage.VERTEX))
+        self._material_options(material, bindings)
+        group = dict(enumerate(bindings))
+        self.define_bindings(0, group)
+        return {
+            0: group,
+            1: {
+                0: Binding("s_transforms", storage, geometry.transforms, wgpu.ShaderStage.VERTEX),
+                1: Binding("s_settings", storage, geometry.settings, wgpu.ShaderStage.VERTEX),
+            },
+        }
+
+    def _material_options(self, material: Any, bindings: list[Binding]) -> None:
+        """Set the template options a material asks for, and bind its environment map."""
         self["pick"] = material.pick
         self["translucent"] = getattr(material, "translucent", False)
         self["lighting"] = "" if material.pick else getattr(material, "lighting", "")
@@ -233,15 +248,6 @@ class _BatchShader(BaseShader):
             self["USE_IBL"] = True
             self["env_mapping_mode"] = "CUBE-REFLECTION"
         self["receive_shadow"] = self["lighting"] != ""
-        group = dict(enumerate(bindings))
-        self.define_bindings(0, group)
-        return {
-            0: group,
-            1: {
-                0: Binding("s_transforms", storage, geometry.transforms, wgpu.ShaderStage.VERTEX),
-                1: Binding("s_settings", storage, geometry.settings, wgpu.ShaderStage.VERTEX),
-            },
-        }
 
     def get_pipeline_info(self, wobject: BatchObject, shared: Any) -> dict[str, Any]:
         return {"primitive_topology": wgpu.PrimitiveTopology.triangle_list, "cull_mode": self.cull_mode}
@@ -436,6 +442,106 @@ fn fs_main(varyings: Varyings) -> FragmentOutput {
 }
 """
         )
+
+
+class InstancedObject(gfx.WorldObject):
+    """All instances of one instance set, drawn in one call."""
+
+
+_INSTANCED_VERTEX = """
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32, @builtin(instance_index) instance: u32) -> Varyings {
+    let vertex = i32(load_s_indices(i32(index)));
+    // The matrices are row-major, as in COMPAS; WGSL reads them by column.
+    let model = transpose(s_transforms[instance]);
+    let world = model * vec4<f32>(load_s_positions(vertex), 1.0);
+    let view_pos = u_stdinfo.cam_transform * world;
+    let shown = load_s_visible(i32(instance)) > 0.5;
+    var varyings: Varyings;
+    $$ if lighting
+    varyings.world_pos = vec3<f32>(world.xyz / world.w);
+    let m = model;
+    $$ else
+    let m = u_stdinfo.cam_transform * model;
+    $$ endif
+    let cofactor = mat3x3<f32>(cross(m[1].xyz, m[2].xyz), cross(m[2].xyz, m[0].xyz), cross(m[0].xyz, m[1].xyz));
+    let range = load_s_range(0);
+    var color = load_s_colors(i32(instance));
+    if (range.y != 0u) {
+        color = vec4<f32>(u_material.selection_color.rgb, color.a);
+    }
+    varyings.position = vec4<f32>(select(NOWHERE, u_stdinfo.projection_transform * view_pos, shown));
+    varyings.view_pos = vec3<f32>(view_pos.xyz);
+    varyings.normal = vec3<f32>(cofactor * load_s_normals(vertex));
+    varyings.unlit = f32(0.0);
+    varyings.color = vec4<f32>(color.rgb, color.a * u_material.opacity);
+    varyings.id = u32(range.x + instance);
+    return varyings;
+}
+
+"""
+
+
+@register_wgpu_render_function(InstancedObject, FaceMaterial)
+class InstancedFaceShader(FaceShader):
+    """Draw every instance of a shape with the faces' own lighting and picking.
+
+    The face shader's code is reused as it is; only the vertex stage differs. It reads the
+    instance's matrix, color and visibility from the instance set's own arrays.
+    """
+
+    def get_bindings(self, wobject: InstancedObject, shared: Any, scene: Any) -> dict[int, dict[int, Binding]]:
+        geometry: Any = wobject.geometry
+        material: Any = wobject.material
+        storage = "buffer/read_only_storage"
+        bindings = [
+            Binding("u_stdinfo", "buffer/uniform", shared.uniform_buffer),
+            Binding("u_wobject", "buffer/uniform", wobject.uniform_buffer),
+            Binding("u_material", "buffer/uniform", material.uniform_buffer),
+            Binding("s_positions", storage, geometry.positions, wgpu.ShaderStage.VERTEX),
+            Binding("s_normals", storage, geometry.normals, wgpu.ShaderStage.VERTEX),
+            Binding("s_indices", storage, geometry.indices, wgpu.ShaderStage.VERTEX),
+            Binding("s_colors", storage, geometry.colors, wgpu.ShaderStage.VERTEX),
+            Binding("s_visible", storage, geometry.visible, wgpu.ShaderStage.VERTEX),
+            Binding("s_range", storage, geometry.range, wgpu.ShaderStage.VERTEX),
+        ]
+        self["use_normals"] = True
+        self["use_arrowheads"] = False
+        self._material_options(material, bindings)
+        group = dict(enumerate(bindings))
+        self.define_bindings(0, group)
+        return {
+            0: group,
+            1: {
+                0: Binding("s_transforms", storage, geometry.transforms, wgpu.ShaderStage.VERTEX),
+                1: Binding("s_settings", storage, geometry.settings, wgpu.ShaderStage.VERTEX),
+            },
+        }
+
+    def get_code(self) -> str:
+        code = super().get_code()
+        start, end = code.index("@vertex"), code.index("@fragment")
+        return code[:start] + _INSTANCED_VERTEX + code[end:]
+
+    def get_render_info(self, wobject: InstancedObject, shared: Any) -> dict[str, Any]:
+        geometry: Any = wobject.geometry
+        return {"indices": (geometry.indices.nitems, geometry.transforms.nitems)}
+
+
+def instanced_geometry(instances: "Instances", first_pick_id: int) -> gfx.Geometry:
+    """Wrap an instance set's arrays as GPU buffers without copying them."""
+    return gfx.Geometry(
+        positions=gfx.Buffer(instances.vertices),
+        normals=gfx.Buffer(instances.normals),
+        indices=gfx.Buffer(instances.triangles),
+        transforms=gfx.Buffer(instances.transformations),
+        colors=gfx.Buffer(instances.colors),
+        visible=gfx.Buffer(instances.visible),
+        # The first pick ID, and whether the set is selected.
+        range=gfx.Buffer(np.array([[first_pick_id, 0, 0, 0]], dtype=np.uint32)),
+        # The shared face code declares the batches' settings; instances do not read them.
+        settings=gfx.Buffer(np.zeros((1, 12), dtype=np.float32)),
+    )
 
 
 @register_wgpu_render_function(BatchObject, LineMaterial)

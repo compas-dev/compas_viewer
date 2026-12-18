@@ -27,6 +27,7 @@ from compas.scene import ComponentAnchor
 from compas.scene import GeometryObject
 from compas.scene import GraphObject
 from compas.scene import MeshObject
+from compas_viewer.scene.instances import Instances
 from compas_viewer.config import CameraConfig
 from compas_viewer.config import Config
 from compas_viewer.gl import OffscreenBufferContext
@@ -41,6 +42,7 @@ from compas_viewer.snapping import _query_snaps
 from ._drawing import _BrepTopologyVisibility
 from ._drawing import _drawing_settings
 from ._drawing import scene_drawing
+from ._drawing import visible_scene_objects
 from ._drawing import scene_drawings
 from ._drawing import unsupported_drawing
 from ._mesh_snapping import MeshSnapProjection
@@ -155,6 +157,8 @@ class ViewportBase(_Widget):
         self._drawings: dict[Hashable, tuple[Drawing, ...]] = {}
         self._buffers: dict[Hashable, BufferManager] = {}
         self._world_annotations: dict[Hashable, tuple[WorldAnnotationRenderObject, ...]] = {}
+        # Instance sets per source, each with the first of its consecutive pick IDs.
+        self._instances: dict[Hashable, tuple[tuple[Instances, int], ...]] = {}
         self._retired_annotations: list[WorldAnnotationRenderObject] = []
         self._dirty: set[Hashable] = set()
         self._transform_updates: dict[Hashable, set[Drawing]] = {}
@@ -171,6 +175,15 @@ class ViewportBase(_Widget):
         """Replace one source's geometry and world annotations on the next frame."""
         self._set_world_annotations(source, annotations)
         self._set_geometry(source, drawings)
+
+    def set_instances(self, source: "Hashable", instances: "Iterable[tuple[Instances, int]]") -> None:
+        """Replace one source's instance sets, each with the first of its consecutive pick IDs."""
+        entries = tuple(instances)
+        if entries:
+            self._instances[source] = entries
+        else:
+            self._instances.pop(source, None)
+        self.update()
 
     def _set_world_annotations(self, source: "Hashable", annotations: "Iterable[WorldAnnotationRenderObject]") -> None:
         world_annotations = tuple(annotations)
@@ -774,6 +787,8 @@ class SceneDisplay:
         self._scene: Scene | None = None
         self._drawings: dict[UUID, Drawing] = {}
         self._pick_colors: dict[tuple[int, int, int], UUID] = {}
+        # Instance sets: the first pick ID, the number of instances, and the object.
+        self._instance_ranges: list[tuple[int, int, UUID]] = []
         self._brep_topology: dict[UUID, _BrepTopologyVisibility] = {}
         self._snap_projection: MeshSnapProjection | None = None
 
@@ -798,10 +813,23 @@ class SceneDisplay:
             red, green, blue = index.to_bytes(3, byteorder="big")
             drawing.instance_color = Color.from_rgb255(red, green, blue)
             pick_colors[red, green, blue] = guid
+        # Each instance set takes a run of pick IDs after the drawings, one per instance.
+        instance_ranges: list[tuple[int, int, UUID]] = []
+        instance_sets: list[tuple[Instances, int]] = []
+        start = len(drawings) + 1
+        for target in visible_scene_objects(scene) if scene is not None else ():
+            if isinstance(item := target.item, Instances):
+                instance_ranges.append((start, len(item), target.guid))
+                instance_sets.append((item, start))
+                start += len(item)
+        if start > 1 << 24:
+            raise ValueError("A scene can pick at most 16,777,215 objects and instances.")
         self._viewport.set_drawings(self._source, drawings.values(), annotations=annotations)
+        self._viewport.set_instances(self._source, instance_sets)
         self._scene = scene
         self._drawings = drawings
         self._pick_colors = pick_colors
+        self._instance_ranges = instance_ranges
         self._brep_topology = topology_by_guid
         self._snap_projection = None
 
@@ -897,12 +925,32 @@ class SceneDisplay:
 
     def pick(self, x: int, y: int) -> "SceneObject | None":
         """Resolve the hit at a logical viewport pixel in the attached Scene."""
-        if self._scene is None or not self._pick_colors:
+        hit = self.pick_instance(x, y)
+        return hit[0] if hit is not None else None
+
+    def pick_instance(self, x: int, y: int) -> "tuple[SceneObject, int | None] | None":
+        """Resolve the hit at a logical viewport pixel, with the instance index for instance sets."""
+        if self._scene is None or not (self._pick_colors or self._instance_ranges):
             return None
         color = self._viewport.pick_color(x, y)
-        if color is None or (guid := self._pick_colors.get(color)) is None:
+        if color is None:
             return None
-        return self._scene.object_store.get(guid)
+        if (guid := self._pick_colors.get(color)) is not None:
+            obj = self._scene.object_store.get(guid)
+            return (obj, None) if obj is not None else None
+        red, green, blue = color
+        found = self._instance_at((red << 16) | (green << 8) | blue)
+        if found is None:
+            return None
+        guid, index = found
+        obj = self._scene.object_store.get(guid)
+        return (obj, index) if obj is not None else None
+
+    def _instance_at(self, pick_id: int) -> "tuple[UUID, int] | None":
+        for start, count, guid in self._instance_ranges:
+            if start <= pick_id < start + count:
+                return guid, pick_id - start
+        return None
 
     def pick_box(self, start: QPoint, end: QPoint) -> "tuple[SceneObject, ...]":
         """Resolve contained or intersecting drawings in Scene order."""
@@ -914,7 +962,14 @@ class SceneDisplay:
         inside, *full = self._viewport._pick_pixels(*regions)
         colors = _window_instance_colors(self._pick_colors, inside, full[0] if full else None)
         objects = self._scene.object_store
-        return tuple(obj for color, guid in self._pick_colors.items() if color in colors and (obj := objects.get(guid)) is not None)
+        picked = [obj for color, guid in self._pick_colors.items() if color in colors and (obj := objects.get(guid)) is not None]
+        if self._instance_ranges and inside.size:
+            # An instance set is picked as a whole when any of its instances lies inside the box.
+            ids = set(((inside[:, 0].astype(np.uint32) << 16) | (inside[:, 1].astype(np.uint32) << 8) | inside[:, 2]).tolist())
+            for start, count, guid in self._instance_ranges:
+                if any(start <= pick_id < start + count for pick_id in ids) and (obj := objects.get(guid)) is not None:
+                    picked.append(obj)
+        return tuple(picked)
 
     def query_snap_context_at(self, cursor: tuple[float, float], radius: float) -> SnapQuery:
         """Find the current discrete snap using the native color and depth pass."""

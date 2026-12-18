@@ -56,6 +56,7 @@ from compas.scene import ShapeObject
 from compas.scene import SurfaceObject
 from compas.scene import VectorObject
 from compas.scene import VolMeshObject
+from compas_viewer.scene.instances import Instances
 from compas_viewer._scene_document import visible_scene_objects
 from compas_viewer.config import Config
 from compas_viewer.scene.bufferobject import BufferGeometry
@@ -173,7 +174,8 @@ def scene_drawings(
 
 def scene_drawing(scene: Scene, target: SceneObject, convert_extension: Callable[[SceneObject], Drawing | None], *, vectorsize: float = Config.vectorsize) -> Drawing | None:
     item = target.item
-    if item is None:
+    if item is None or isinstance(item, Instances):
+        # Instances are drawn in their own batch, see SceneDisplay.attach.
         return None
     if isinstance(target, GeometryObject) and isinstance(item, BufferGeometry):
         drawing = _buffer_drawing(scene, target)

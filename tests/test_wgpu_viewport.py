@@ -204,7 +204,66 @@ def _viewer_contract(report: Path) -> None:
     report.write_text(json.dumps({"status": "passed"}))
 
 
-@pytest.mark.parametrize(("contract", "present"), [("viewport", None), ("viewer", None), ("viewer", "screen")])
+def _instances_contract(report: Path) -> None:
+    """Draw, pick, hide and move instances from the arrays the user owns."""
+    import numpy as np
+    from PySide6.QtCore import QTimer
+    from PySide6.QtTest import QTest
+
+    from compas.geometry import Box
+    from compas_viewer import Viewer
+    from compas_viewer.scene import Instances
+
+    viewer = Viewer(_standalone_viewport=True, _viewport_backend="wgpu")
+    matrices = np.tile(np.eye(4, dtype=np.float32), (9, 1, 1))
+    grid = np.indices((3, 3)).reshape(2, -1).T
+    matrices[:, :2, 3] = (grid - 1) * 2.0
+    instances = Instances(Box(1), matrices, colors=[(1.0, 0.0, 0.0)] * 9)
+    obj = viewer.scene.add(instances)
+    results = []
+
+    def check() -> None:
+        try:
+            viewport = viewer.renderer
+            display = viewer._scene_display
+            QTest.qWait(50)
+            center = viewport.width() // 2, viewport.height() // 2
+            # The middle instance is the fifth, and its pixels have its color.
+            assert display.pick_instance(*center) == (obj, 4)
+            assert display.pick(*center) is obj
+            image = viewport.grabFramebuffer()
+            ratio = viewport.devicePixelRatioF()
+            pixel = image.pixelColor(round(center[0] * ratio), round(center[1] * ratio))
+            assert (pixel.red(), pixel.green(), pixel.blue()) == (255, 0, 0)
+            # The viewport draws from the user's arrays: change a row, then upload it.
+            instances.visible[4] = 0
+            instances.update(np.array([4]))
+            QTest.qWait(50)
+            assert display.pick_instance(*center) is None
+            instances.visible[4] = 1
+            instances.transformations[0, :3, 3] = 0
+            instances.colors[0] = (0.0, 0.0, 1.0, 1.0)
+            instances.transformations[4, 2, 3] = -10
+            instances.update(slice(0, 5))
+            QTest.qWait(50)
+            assert display.pick_instance(*center) == (obj, 0)
+            pixel = viewport.grabFramebuffer().pixelColor(round(center[0] * ratio), round(center[1] * ratio))
+            assert (pixel.red(), pixel.green(), pixel.blue()) == (0, 0, 255)
+            # Removing the object removes its instances.
+            viewer.scene.remove(obj)
+            QTest.qWait(50)
+            assert display.pick_instance(*center) is None
+            results.append(True)
+        finally:
+            viewer.ui.window.widget.close()
+
+    QTimer.singleShot(500, check)
+    viewer.show()
+    assert results == [True]
+    report.write_text(json.dumps({"status": "passed"}))
+
+
+@pytest.mark.parametrize(("contract", "present"), [("viewport", None), ("viewer", None), ("viewer", "screen"), ("instances", None)])
 def test_wgpu_viewport(tmp_path, contract, present):
     from wgpu import gpu
 
@@ -229,4 +288,4 @@ def test_unknown_viewport_backend_is_rejected():
 
 
 if __name__ == "__main__":
-    {"viewport": _viewport_contract, "viewer": _viewer_contract}[sys.argv[1]](Path(sys.argv[2]))
+    {"viewport": _viewport_contract, "viewer": _viewer_contract, "instances": _instances_contract}[sys.argv[1]](Path(sys.argv[2]))

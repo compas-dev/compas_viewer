@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added `compas_viewer.scene.Instances`: many copies of one shape drawn in one instanced call by the wgpu viewport, from arrays the user owns (no copy), with `update(rows)` uploading only changed rows and `SceneDisplay.pick_instance` returning the object and instance index.
+
 * Added an experimental wgpu backend for the opt-in viewport, built on pygfx,
   which is installed separately. It draws faces, edges, points and the grid,
   and supports selection, picking and snapping. World annotations are not drawn
