@@ -287,5 +287,18 @@ def test_unknown_viewport_backend_is_rejected():
         _viewport_class("vulkan")
 
 
+def test_platforms_without_windows_present_bitmaps(monkeypatch):
+    from PySide6.QtGui import QGuiApplication
+
+    from compas_viewer.renderer import _wgpu_viewport
+
+    monkeypatch.delenv("COMPAS_VIEWER_WGPU_PRESENT", raising=False)
+    monkeypatch.setattr(_wgpu_viewport.sys, "platform", "darwin")
+    monkeypatch.setattr(QGuiApplication, "platformName", staticmethod(lambda: "offscreen"))
+    assert _wgpu_viewport._present_method() == "bitmap"
+    monkeypatch.setattr(QGuiApplication, "platformName", staticmethod(lambda: "cocoa"))
+    assert _wgpu_viewport._present_method() == "screen"
+
+
 if __name__ == "__main__":
     {"viewport": _viewport_contract, "viewer": _viewer_contract, "instances": _instances_contract}[sys.argv[1]](Path(sys.argv[2]))

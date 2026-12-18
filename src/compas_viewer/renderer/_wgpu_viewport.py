@@ -19,6 +19,7 @@ from PySide6.QtCore import QRect
 from PySide6.QtCore import Qt
 from PySide6.QtCore import QTimer
 from PySide6.QtCore import Signal
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtGui import QImage
 from rendercanvas import BaseRenderCanvas
 from rendercanvas.qt import QRenderWidget
@@ -62,11 +63,14 @@ def _present_method() -> str:
     Presenting to the widget's native window avoids downloading every frame.
     rendercanvas defaults Qt to copying a bitmap because presenting to screen
     is unreliable on Linux (Wayland, surface handles), so Linux keeps that.
-    ``COMPAS_VIEWER_WGPU_PRESENT`` overrides the choice.
+    Qt platforms without native windows, such as ``offscreen``, have no surface
+    to present to on any system. ``COMPAS_VIEWER_WGPU_PRESENT`` overrides the choice.
     """
     method = os.environ.get("COMPAS_VIEWER_WGPU_PRESENT")
     if method in {"screen", "bitmap"}:
         return method
+    if QGuiApplication.platformName() in {"offscreen", "minimal"}:
+        return "bitmap"
     return "bitmap" if sys.platform.startswith("linux") else "screen"
 
 
