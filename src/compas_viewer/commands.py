@@ -332,7 +332,7 @@ def open_url(viewer: "Viewer", url: str) -> bool:
 open_url_cmd = Command(title="Open URL", callback=open_url)
 
 
-def change_rendermode(viewer: "Viewer", mode: Literal["shaded", "ghosted", "lighted", "wireframe"]) -> None:
+def change_rendermode(viewer: "Viewer", mode: Literal["shaded", "ghosted", "lighted", "wireframe", "pygfx", "realistic"]) -> None:
     """Set the renderer display mode.
 
     Parameters

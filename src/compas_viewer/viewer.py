@@ -110,6 +110,22 @@ _CONTENT_PALETTE = {
 _DEFAULT_STANDALONE_VIEWPORT = False
 
 
+def _viewport_class(backend: str) -> type[Viewport]:
+    """Select the opt-in viewport, importing pygfx only when it is used.
+
+    The wgpu viewport offers what the Viewer uses of the opt-in viewport. It has
+    no OpenGL context, which only the default renderer's scene path needs.
+
+    """
+    if backend == "opengl":
+        return Viewport
+    if backend == "wgpu":
+        from compas_viewer.renderer._wgpu_viewport import WgpuViewport
+
+        return cast("type[Viewport]", WgpuViewport)
+    raise ValueError(f"Unknown viewport backend {backend!r}. Use 'opengl' or 'wgpu'.")
+
+
 class Viewer(Singleton):
     """Coordinate the application, scene, renderer, events, and user interface.
 
@@ -185,7 +201,9 @@ class Viewer(Singleton):
             lambda guid: self._document.annotation(guid),
         )
         self._slice_viewport = (
-            Viewport(state=self.state, _automatic_background=lambda: self._content_color("viewport"), _preview_startup=not _DEFAULT_STANDALONE_VIEWPORT)
+            _viewport_class(kwargs.get("_viewport_backend", "opengl"))(
+                state=self.state, _automatic_background=lambda: self._content_color("viewport"), _preview_startup=not _DEFAULT_STANDALONE_VIEWPORT
+            )
             if standalone_viewport
             else None
         )

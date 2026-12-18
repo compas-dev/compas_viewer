@@ -54,7 +54,7 @@ if TYPE_CHECKING:
     from compas_viewer.scene.gridobject import GridObject
     from compas_viewer.scene.meshobject import MeshObject
 
-type RenderMode = Literal["ghosted", "shaded", "lighted", "wireframe", "instance"]
+type RenderMode = Literal["ghosted", "shaded", "lighted", "wireframe", "pygfx", "realistic", "instance"]
 type ViewMode = Literal["perspective", "front", "right", "top", "ortho"]
 
 
@@ -793,7 +793,8 @@ class Renderer(QOpenGLWidget, Base):
         self.buffer_manager.draw(
             self.shader_model,
             self.shader_lines,
-            self.rendermode,
+            # OpenGL has neither pygfx look; light them as in lighted mode.
+            "lighted" if self.rendermode in {"pygfx", "realistic"} else self.rendermode,
             is_instance=is_instance,
             viewworld=viewworld,
         )

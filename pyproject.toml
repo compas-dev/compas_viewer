@@ -37,12 +37,16 @@ dependencies = [
     "PySide6",
 ]
 
+[project.optional-dependencies]
+wgpu = ["pygfx>=0.18,<0.19", "rendercanvas>=3.1"]
+
 [dependency-groups]
 dev = [
     "build>=1.2",
     "bump-my-version>=1.2",
     "invoke>=2.2",
     "packaging>=24",
+    "pygfx>=0.18,<0.19",
     "pyright==1.1.414",
     "pytest>=8",
     "pytest-cov>=5",

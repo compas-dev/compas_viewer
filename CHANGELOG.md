@@ -9,7 +9,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+* Added `compas_viewer.scene.Instances`: many copies of one shape drawn in one instanced call by the wgpu viewport, from arrays the user owns (no copy), with `update(rows)` uploading only changed rows and `SceneDisplay.pick_instance` returning the object and instance index; instances cast shadows in the realistic mode, and translucent instances blend.
+
+* Added an experimental wgpu backend for the opt-in viewport, built on pygfx,
+  which is installed separately. It draws faces, edges, points and the grid,
+  and supports selection, picking and snapping. World annotations are not drawn
+  yet, and overlapping translucent objects are blended approximately.
+  On macOS and Windows it presents frames straight to the widget's window
+  through rendercanvas; on Linux it copies them, as rendercanvas does by default.
+* Added the `pygfx` and `realistic` render modes to the wgpu viewport. `pygfx` lights
+  faces with pygfx's own Blinn-Phong shading in linear light, as pygfx draws out of the
+  box. `realistic` uses pygfx's physically based shading with a studio environment, a
+  key light with shadows on the ground, and tone mapping. The OpenGL viewports do not
+  list these modes, and draw them as `lighted` if they are set.
+
 ### Changed
+
+* Separated the opt-in viewport's camera, interaction and drawing updates from
+  its OpenGL backend.
 
 ### Removed
 

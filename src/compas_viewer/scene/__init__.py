@@ -33,6 +33,7 @@ from .parameters import ObjectParameter, inspect_object_parameters, modify_objec
 from .group import Group
 from .collectionobject import Collection
 from .bufferobject import BufferGeometry
+from .instances import Instances
 from .scene import ViewerScene
 
 
@@ -65,6 +66,7 @@ __all__ = [
     "Group",
     "Collection",
     "BufferGeometry",
+    "Instances",
     "ViewerScene",
     "inspect_object_parameters",
     "modify_object_parameters",

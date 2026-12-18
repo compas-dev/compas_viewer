@@ -550,8 +550,7 @@ class BufferManager:
         else:
             matrix = np.identity(4, dtype=np.float32).flatten()
         self.transforms[index] = matrix
-        byte_offset = index * (4 * 16)
-        update_texture_buffer(matrix, self.transform_buffer, offset=byte_offset)
+        self._upload_transform(index, matrix)
 
     def update_positions(self, obj: Any, channel: str, rows: NDArray[np.intp], position: tuple[float, float, float]) -> None:
         """Write one changed mesh vertex to its buffer rows."""
@@ -560,11 +559,10 @@ class BufferManager:
             self._face_centers.pop(index, None)
         # Combined channels append each object's rows in object-index order.
         start = int(np.searchsorted(self.object_indices[channel], index))
-        buffer = self.buffer_ids[channel]["positions"]
         for row in rows:
-            offset = (start + int(row)) * 3
-            self.positions[channel][offset : offset + 3] = position
-            update_vertex_buffer(position, buffer, offset=offset * np.dtype(np.float32).itemsize)
+            vertex = start + int(row)
+            self.positions[channel][vertex * 3 : vertex * 3 + 3] = position
+            self._upload_position(channel, vertex, position)
 
     def update_object_data(self, obj: Any) -> None:
         """Update the position and color buffers for a single object.
@@ -671,5 +669,13 @@ class BufferManager:
         self.object_settings_cache[obj] = obj_settings
         index = self.objects[obj]
         self.settings[index] = obj_settings
-        byte_offset = index * 4 * 12  # 3 rows * 4 floats per row * 4 bytes per float
-        update_texture_buffer(np.array(obj_settings, dtype=np.float32), self.settings_buffer, offset=byte_offset)
+        self._upload_settings(index, np.array(obj_settings, dtype=np.float32))
+
+    def _upload_transform(self, index: int, matrix: FloatArray) -> None:
+        update_texture_buffer(matrix, self.transform_buffer, offset=index * matrix.nbytes)
+
+    def _upload_settings(self, index: int, settings: FloatArray) -> None:
+        update_texture_buffer(settings, self.settings_buffer, offset=index * settings.nbytes)
+
+    def _upload_position(self, channel: str, vertex: int, position: tuple[float, float, float]) -> None:
+        update_vertex_buffer(position, self.buffer_ids[channel]["positions"], offset=vertex * 3 * np.dtype(np.float32).itemsize)
