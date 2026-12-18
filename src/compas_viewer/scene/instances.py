@@ -79,6 +79,15 @@ class Instances(Geometry):
     def __from_data__(cls, data: dict[str, Any]) -> "Instances":
         return cls(data["shape"], data["transformations"], data["colors"], data["visible"])
 
+    def copy(self, cls: type | None = None, copy_guid: bool = False) -> "Instances":
+        """Copy the arrays as arrays: going through ``__data__`` would make nested lists of every row."""
+        obj = (cls or type(self))(self.shape.copy(), self.transformations.copy(), self.colors.copy(), self.visible.copy())
+        if self._name is not None:
+            obj._name = self.name
+        if copy_guid:
+            obj._guid = self.guid
+        return obj
+
     def update(self, rows: Rows = None) -> None:
         """Tell the viewport which instances changed: a slice, an index array, or None for all."""
         for listener in tuple(self._listeners):
