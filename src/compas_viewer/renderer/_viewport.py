@@ -27,13 +27,13 @@ from compas.scene import ComponentAnchor
 from compas.scene import GeometryObject
 from compas.scene import GraphObject
 from compas.scene import MeshObject
-from compas_viewer.scene.instances import Instances
 from compas_viewer.config import CameraConfig
 from compas_viewer.config import Config
 from compas_viewer.gl import OffscreenBufferContext
 from compas_viewer.scene.annotationobject import DistanceDimensionRenderObject
 from compas_viewer.scene.buffermanager import BufferManager
 from compas_viewer.scene.gridobject import GridObject
+from compas_viewer.scene.instances import Instances
 from compas_viewer.scene.runtime import create_annotation_render_object
 from compas_viewer.selection import _window_instance_colors
 from compas_viewer.snapping import SnapQuery
@@ -42,9 +42,9 @@ from compas_viewer.snapping import _query_snaps
 from ._drawing import _BrepTopologyVisibility
 from ._drawing import _drawing_settings
 from ._drawing import scene_drawing
-from ._drawing import visible_scene_objects
 from ._drawing import scene_drawings
 from ._drawing import unsupported_drawing
+from ._drawing import visible_scene_objects
 from ._mesh_snapping import MeshSnapProjection
 from ._mesh_snapping import _is_point_visible
 from .camera import Camera
@@ -966,8 +966,8 @@ class SceneDisplay:
         if self._instance_ranges and inside.size:
             # An instance set is picked as a whole when any of its instances lies inside the box.
             ids = set(((inside[:, 0].astype(np.uint32) << 16) | (inside[:, 1].astype(np.uint32) << 8) | inside[:, 2]).tolist())
-            for start, count, guid in self._instance_ranges:
-                if any(start <= pick_id < start + count for pick_id in ids) and (obj := objects.get(guid)) is not None:
+            for first, count, guid in self._instance_ranges:
+                if any(first <= pick_id < first + count for pick_id in ids) and (obj := objects.get(guid)) is not None:
                     picked.append(obj)
         return tuple(picked)
 

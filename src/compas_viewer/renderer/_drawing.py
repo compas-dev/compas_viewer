@@ -56,12 +56,12 @@ from compas.scene import ShapeObject
 from compas.scene import SurfaceObject
 from compas.scene import VectorObject
 from compas.scene import VolMeshObject
-from compas_viewer.scene.instances import Instances
 from compas_viewer._scene_document import visible_scene_objects
 from compas_viewer.config import Config
 from compas_viewer.scene.bufferobject import BufferGeometry
 from compas_viewer.scene.bufferobject import BufferObject
 from compas_viewer.scene.graphobject import GraphObject
+from compas_viewer.scene.instances import Instances
 from compas_viewer.scene.meshobject import MeshObject
 
 from ._brep import BrepRenderer

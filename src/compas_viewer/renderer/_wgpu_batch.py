@@ -490,7 +490,7 @@ class InstancedFaceShader(FaceShader):
     instance's matrix, color and visibility from the instance set's own arrays.
     """
 
-    def get_bindings(self, wobject: InstancedObject, shared: Any, scene: Any) -> dict[int, dict[int, Binding]]:
+    def get_bindings(self, wobject: Any, shared: Any, scene: Any) -> dict[int, dict[int, Binding]]:
         geometry: Any = wobject.geometry
         material: Any = wobject.material
         storage = "buffer/read_only_storage"
@@ -523,7 +523,7 @@ class InstancedFaceShader(FaceShader):
         start, end = code.index("@vertex"), code.index("@fragment")
         return code[:start] + _INSTANCED_VERTEX + code[end:]
 
-    def get_render_info(self, wobject: InstancedObject, shared: Any) -> dict[str, Any]:
+    def get_render_info(self, wobject: Any, shared: Any) -> dict[str, Any]:
         geometry: Any = wobject.geometry
         return {"indices": (geometry.indices.nitems, geometry.transforms.nitems)}
 

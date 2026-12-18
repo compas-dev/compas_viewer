@@ -26,10 +26,10 @@ from rendercanvas.qt import QRenderWidget
 
 from compas.colors import Color
 from compas_viewer.scene.gridobject import GridObject
+from compas_viewer.scene.instances import Instances
 
 from ._drawing_data import Drawing
 from ._viewport import ViewportBase
-from compas_viewer.scene.instances import Instances
 from ._wgpu_batch import BatchObject
 from ._wgpu_batch import FaceMaterial
 from ._wgpu_batch import InstancedObject
@@ -45,6 +45,7 @@ from ._wgpu_batch import studio_environment
 if TYPE_CHECKING:
     from collections.abc import Callable
     from collections.abc import Hashable
+    from collections.abc import Iterable
 
     from numpy.typing import NDArray
     from PySide6.QtGui import QCloseEvent

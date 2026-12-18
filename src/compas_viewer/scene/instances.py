@@ -102,6 +102,7 @@ class Instances(Geometry):
     def _listen(self, listener: Any) -> None:
         self._listeners.add(listener)
 
+
 def _flat_triangles(shape: Any) -> tuple[NDArray[np.float32], NDArray[np.float32], NDArray[np.uint32]]:
     """Triangles with their own corners and face normals, so they shade flat."""
     if isinstance(shape, Mesh):
@@ -118,6 +119,7 @@ def _flat_triangles(shape: Any) -> tuple[NDArray[np.float32], NDArray[np.float32
     positions = corners.reshape(-1, 3).astype(np.float32)
     return positions, np.repeat(normals, 3, axis=0).astype(np.float32), np.arange(len(positions), dtype=np.uint32)
 
+
 def _colors(colors: Color | ArrayLike | None, count: int) -> NDArray[np.float32]:
     if colors is None:
         colors = Color.grey()
@@ -129,4 +131,3 @@ def _colors(colors: Color | ArrayLike | None, count: int) -> NDArray[np.float32]
     if values.shape[1] != 4:
         raise ValueError("Instance colors should be RGB or RGBA rows.")
     return np.ascontiguousarray(values)
-
