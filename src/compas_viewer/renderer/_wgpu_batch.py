@@ -528,6 +528,36 @@ class InstancedFaceShader(FaceShader):
         return {"indices": (geometry.indices.nitems, geometry.transforms.nitems)}
 
 
+class InstanceShadow(gfx.InstancedMesh):
+    """Casts the shadows of an instance set in pygfx's shadow pass.
+
+    pygfx's own constructor claims an object ID per instance in a Python loop, and has
+    room for about a million; shadows need none, so the instance matrices are filled at
+    once instead. Hidden instances get a zero matrix, which draws nothing.
+    """
+
+    def __init__(self, instances: "Instances", material: gfx.Material) -> None:
+        geometry = gfx.Geometry(positions=gfx.Buffer(instances.vertices), indices=gfx.Buffer(instances.triangles.reshape(-1, 3)))
+        gfx.WorldObject.__init__(self, geometry, material)
+        self._morph_target_influences = None
+        self._morph_target_names = []
+        self._idmap = {}
+        dtype = np.dtype([("matrix", np.float32, (4, 4)), ("global_id", np.uint32), ("_12_bytes_padding", np.uint8, (12,))])
+        self._store.instance_buffer = gfx.Buffer(np.zeros(len(instances), dtype), nitems=len(instances), force_contiguous=True)
+        self.cast_shadow = True
+        self.update_rows(instances, 0, len(instances))
+
+    def update_rows(self, instances: "Instances", start: int, stop: int) -> None:
+        """Copy the matrices of rows ``start:stop``, transposed as pygfx reads them."""
+        rows = slice(start, stop)
+        matrices = instances.transformations[rows].transpose(0, 2, 1) * (instances.visible[rows] > 0.5)[:, None, None]
+        self.instance_buffer.data["matrix"][rows] = matrices
+        self.instance_buffer.update_range(start, stop - start)
+
+    def __del__(self) -> None:
+        gfx.WorldObject.__del__(self)
+
+
 def instanced_geometry(instances: "Instances", first_pick_id: int) -> gfx.Geometry:
     """Wrap an instance set's arrays as GPU buffers without copying them."""
     return gfx.Geometry(

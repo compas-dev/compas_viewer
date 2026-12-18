@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-* Added `compas_viewer.scene.Instances`: many copies of one shape drawn in one instanced call by the wgpu viewport, from arrays the user owns (no copy), with `update(rows)` uploading only changed rows and `SceneDisplay.pick_instance` returning the object and instance index.
+* Added `compas_viewer.scene.Instances`: many copies of one shape drawn in one instanced call by the wgpu viewport, from arrays the user owns (no copy), with `update(rows)` uploading only changed rows and `SceneDisplay.pick_instance` returning the object and instance index; instances cast shadows in the realistic mode, and translucent instances blend.
 
 * Added an experimental wgpu backend for the opt-in viewport, built on pygfx,
   which is installed separately. It draws faces, edges, points and the grid,

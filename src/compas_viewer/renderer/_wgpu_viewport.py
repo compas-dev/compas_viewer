@@ -33,6 +33,7 @@ from compas_viewer.scene.instances import Instances
 from ._wgpu_batch import BatchObject
 from ._wgpu_batch import FaceMaterial
 from ._wgpu_batch import InstancedObject
+from ._wgpu_batch import InstanceShadow
 from ._wgpu_batch import LineMaterial
 from ._wgpu_batch import PointMaterial
 from ._wgpu_batch import ShadowCatcher
@@ -120,6 +121,23 @@ class _BatchObjects:
     pick_faces: list[BatchObject] = field(default_factory=list)
     measurement: list[BatchObject] = field(default_factory=list)
     shadow: gfx.Mesh | None = None
+
+
+@dataclass
+class _InstanceObjects:
+    """The pygfx objects that draw one instance set."""
+
+    instances: "Instances"
+    geometry: gfx.Geometry
+    opaque: InstancedObject
+    translucent: InstancedObject
+    pick: InstancedObject
+    shadow: InstanceShadow
+    translucent_rows: bool = False
+
+    @property
+    def all(self) -> "tuple[gfx.WorldObject, ...]":
+        return (self.opaque, self.translucent, self.pick, self.shadow)
 
 
 class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncompatibleMethodOverride]
@@ -222,7 +240,7 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
         self._pick_root = gfx.Scene()
         self._groups: dict[Hashable, _BatchObjects] = {}
         # Instance sets per source: their GPU geometry and the objects that draw it.
-        self._instance_objects: dict[Hashable, list[tuple["Instances", gfx.Geometry, list[gfx.WorldObject]]]] = {}
+        self._instance_objects: dict[Hashable, list[_InstanceObjects]] = {}
         self._shadow_bounds: tuple[NDArray[np.float64], float] = (np.zeros(3), 1.0)
         self._grid: gfx.WorldObject | None = None
         self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
@@ -346,22 +364,26 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
     def set_instances(self, source: "Hashable", instances: "Iterable[tuple[Instances, int]]") -> None:
         """Draw instance sets from their own arrays, each set in one instanced call."""
         entries = tuple(instances)
-        for _, _, objects in self._instance_objects.pop(source, ()):
-            for obj in objects:
+        for mirror in self._instance_objects.pop(source, ()):
+            for obj in mirror.all:
                 if obj.parent is not None:
                     obj.parent.remove(obj)
         mirrored = []
         for item, first_pick_id in entries:
             geometry = instanced_geometry(item, first_pick_id)
-            objects: list[gfx.WorldObject] = [
+            mirror = _InstanceObjects(
+                item,
+                geometry,
                 InstancedObject(geometry, self._opaque_faces, render_order=0),
                 InstancedObject(geometry, self._translucent_faces, render_order=3),
-            ]
-            self._display_root.add(*objects)
-            pick = InstancedObject(geometry, self._pick_faces, render_order=0)
-            self._pick_root.add(pick)
-            objects.append(pick)
-            mirrored.append((item, geometry, objects))
+                InstancedObject(geometry, self._pick_faces, render_order=0),
+                InstanceShadow(item, self._shadow_caster_material),
+                bool((item.colors[:, 3] < 1.0).any()),
+            )
+            self._display_root.add(mirror.opaque, mirror.translucent)
+            self._pick_root.add(mirror.pick)
+            self._shadow_casters.add(mirror.shadow)
+            mirrored.append(mirror)
             item._listen(self)
         if mirrored:
             self._instance_objects[source] = mirrored
@@ -381,10 +403,12 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
         if stop <= start:
             return
         for entries in self._instance_objects.values():
-            for instances, geometry, _ in entries:
-                if instances is item:
+            for mirror in entries:
+                if mirror.instances is item:
                     for name in ("transforms", "colors", "visible"):
-                        getattr(geometry, name).update_range(start, stop - start)
+                        getattr(mirror.geometry, name).update_range(start, stop - start)
+                    mirror.shadow.update_rows(item, start, stop)
+                    mirror.translucent_rows = bool((item.colors[:, 3] < 1.0).any())
         self.update()
 
     def _sync_display(self) -> None:
@@ -410,9 +434,9 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
         if lighting:
             self._sync_lights()
         for entries in self._instance_objects.values():
-            for _, _, (opaque, translucent, _pick) in entries:
-                opaque.visible = mode not in {"wireframe", "ghosted"}
-                translucent.visible = mode == "ghosted"
+            for mirror in entries:
+                mirror.opaque.visible = mode not in {"wireframe", "ghosted"}
+                mirror.translucent.visible = mode == "ghosted" or (mode != "wireframe" and mirror.translucent_rows)
         for group in self._groups.values():
             for obj in group.opaque_faces:
                 obj.visible = mode not in {"wireframe", "ghosted"}
@@ -442,6 +466,18 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
                 group.all.append(group.shadow)
             positions = geometry.positions.data
             lower, upper = np.minimum(lower, positions.min(axis=0)), np.maximum(upper, positions.max(axis=0))
+        for entries in self._instance_objects.values():
+            for mirror in entries:
+                item = mirror.instances
+                shown = item.visible > 0.5
+                if not shown.any():
+                    continue
+                # Each instance's origin, widened by the shape's own reach.
+                origins = item.transformations[shown, :3, 3]
+                scale = float(np.abs(item.transformations[shown, :3, :3]).sum(axis=2).max())
+                reach = float(np.abs(item.vertices).max()) * scale
+                lower = np.minimum(lower, origins.min(axis=0) - reach)
+                upper = np.maximum(upper, origins.max(axis=0) + reach)
         if not np.isfinite(lower).all():
             self._ground.visible = False
             return
