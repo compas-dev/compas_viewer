@@ -6,16 +6,22 @@ batch takes one draw per channel however many objects it holds.
 
 Shaders write display colors without converting them to linear light. Blending
 then matches the OpenGL backend, and the viewport reads the result unconverted.
+The pygfx and realistic render modes are the exception for faces: pygfx's own
+Blinn-Phong or physically based shading lights them in linear light, with the
+scene's lights, and the result is encoded to display colors at the end.
 """
 
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import cast
 
 import numpy as np
 import pygfx as gfx
 import wgpu
 from pygfx.renderers.wgpu import BaseShader
 from pygfx.renderers.wgpu import Binding
+from pygfx.renderers.wgpu import GfxSampler
+from pygfx.renderers.wgpu import GfxTextureView
 from pygfx.renderers.wgpu import register_wgpu_render_function
 
 from compas_viewer.scene.buffermanager import BufferManager
@@ -61,13 +67,79 @@ class _BatchMaterial(gfx.Material):
 class FaceMaterial(_BatchMaterial):
     """Draw either the opaque or the translucent fragments of the faces."""
 
+    # The lighting uniforms of pygfx's MeshPhongMaterial and MeshStandardMaterial.
+    uniform_type = dict(
+        _BatchMaterial.uniform_type,
+        specular_color="4xf4",
+        shininess="f4",
+        roughness="f4",
+        metalness="f4",
+        env_map_intensity="f4",
+        env_map_max_mip_level="f4",
+    )
+
     def __init__(self, *, translucent: bool = False, pick: bool = False) -> None:
         super().__init__(pick=pick, alpha_mode="weighted_blend" if translucent else "solid")
         self.translucent = translucent
+        self.lighting = ""
+        self.env_map = None
+        # MeshPhongMaterial's defaults; a little shinier than MeshStandardMaterial's roughness of 1.
+        self.set(specular_color=gfx.Color("#494949").rgba, shininess=30.0, roughness=0.45, metalness=0.0, env_map_intensity=0.6)
         if not pick:
             # Keep edges visible on their own faces. Picked depths stay exact for snapping.
             self.depth_bias = 1
             self.depth_bias_slope_scale = 1.0
+
+    @property
+    def lighting(self) -> str:
+        """pygfx's lighting model for the faces: "phong", "pbr", or "" for the OpenGL look."""
+        return self._store.lighting
+
+    @lighting.setter
+    def lighting(self, value: str) -> None:
+        if value not in {"", "phong", "pbr"}:
+            raise ValueError(f"Unknown lighting {value!r}.")
+        self._store.lighting = value
+
+    @property
+    def env_map(self) -> "gfx.Texture | None":
+        """A cube map that lights and reflects in physically based shading, or None."""
+        return self._store.env_map
+
+    @env_map.setter
+    def env_map(self, texture: "gfx.Texture | None") -> None:
+        if texture is not None:
+            width, height, _ = texture.size
+            self.set(env_map_max_mip_level=float(np.floor(np.log2(max(width, height))) + 1))
+        self._store.env_map = texture
+
+
+def studio_environment(size: int = 128) -> gfx.Texture:
+    """Make a studio cube map: a bright sky over a darker floor, with two softboxes.
+
+    The colors are display values. Z is up, as in COMPAS.
+    """
+    t = (np.arange(size) + 0.5) / size * 2.0 - 1.0
+    u, v = np.meshgrid(t, t)
+    one = np.ones_like(u)
+    # The direction of each texel in the order WebGPU stores cube faces: +X, -X, +Y, -Y, +Z, -Z.
+    faces = [(one, -v, -u), (-one, -v, u), (u, one, v), (u, -one, -v), (u, -v, one), (-u, -v, -one)]
+    pixels = np.empty((6, size, size, 4), dtype=np.uint8)
+    for index, (x, y, z) in enumerate(faces):
+        direction = np.stack((x, y, z), axis=-1)
+        direction /= np.linalg.norm(direction, axis=-1, keepdims=True)
+        # pygfx samples cube maps at (-x, y, z), so undo that flip to get the world direction.
+        world = direction * np.array([-1.0, 1.0, 1.0])
+        height = world[..., 2]
+        sky = np.interp(height, [-1.0, -0.05, 0.0, 0.25, 1.0], [0.32, 0.40, 0.78, 0.86, 0.94])
+        rgb = sky[..., None] * np.array([1.0, 1.0, 1.02])
+        for center, radius in (((-0.45, -0.35, 0.82), 0.33), ((0.85, 0.30, 0.42), 0.18)):
+            axis = np.array(center) / np.linalg.norm(center)
+            closeness = (world @ axis - np.cos(radius)) / (1.0 - np.cos(radius))
+            rgb = np.maximum(rgb, np.clip(closeness * 4.0, 0.0, 1.0)[..., None])
+        pixels[index, ..., :3] = np.round(np.clip(rgb, 0.0, 1.0) * 255)
+        pixels[index, ..., 3] = 255
+    return gfx.Texture(pixels, dim=2, size=(size, size, 6), generate_mipmaps=True)
 
 
 class LineMaterial(_BatchMaterial):
@@ -153,6 +225,14 @@ class _BatchShader(BaseShader):
             bindings.append(Binding("s_arrowheads", storage, arrowheads, wgpu.ShaderStage.VERTEX))
         self["pick"] = material.pick
         self["translucent"] = getattr(material, "translucent", False)
+        self["lighting"] = "" if material.pick else getattr(material, "lighting", "")
+        env_map = getattr(material, "env_map", None)
+        if self["lighting"] == "pbr" and env_map is not None:
+            bindings.append(Binding("s_env_map", "sampler/filtering", GfxSampler("linear, linear, linear", "clamp, clamp"), wgpu.ShaderStage.FRAGMENT))
+            bindings.append(Binding("t_env_map", "texture/auto", GfxTextureView(env_map, view_dim="cube"), wgpu.ShaderStage.FRAGMENT))
+            self["USE_IBL"] = True
+            self["env_mapping_mode"] = "CUBE-REFLECTION"
+        self["receive_shadow"] = self["lighting"] != ""
         group = dict(enumerate(bindings))
         self.define_bindings(0, group)
         return {
@@ -203,6 +283,51 @@ fn arrowhead_corner(base: vec4<f32>, base_to_tip: vec3<f32>, width_scale: f32) -
 }
 $$ endif
 
+$$ if receive_shadow
+{$ include 'pygfx.light_shadow.wgsl' $}
+$$ endif
+$$ if lighting == 'phong'
+{$ include 'pygfx.light_phong.wgsl' $}
+$$ elif lighting == 'pbr'
+{$ include 'pygfx.light_pbr.wgsl' $}
+$$ endif
+$$ if lighting
+struct ReflectedLight {
+    direct_diffuse: vec3<f32>,
+    direct_specular: vec3<f32>,
+    indirect_diffuse: vec3<f32>,
+    indirect_specular: vec3<f32>,
+};
+
+$$ if lighting == 'pbr'
+// Khronos PBR Neutral tone mapping: highlights roll off instead of clipping, base colors stay true.
+fn tone_map(color: vec3<f32>) -> vec3<f32> {
+    let start = 0.8 - 0.04;
+    let desaturation = 0.15;
+    let x = min(color.r, min(color.g, color.b));
+    let offset = select(0.04, x - 6.25 * x * x, x < 0.08);
+    var c = color - offset;
+    let peak = max(c.r, max(c.g, c.b));
+    if (peak < start) { return c; }
+    let d = 1.0 - start;
+    let new_peak = 1.0 - d * d / (peak + d - start);
+    c *= new_peak / peak;
+    let g = 1.0 - 1.0 / (desaturation * (peak - new_peak) + 1.0);
+    return mix(c, vec3<f32>(new_peak), g);
+}
+$$ endif
+
+// Encode linear light for display, as pygfx's output pass would.
+fn physical_to_display(color: vec3<f32>) -> vec3<f32> {
+    $$ if lighting == 'pbr'
+    let c = clamp(tone_map(color), vec3<f32>(0.0), vec3<f32>(1.0));
+    $$ else
+    let c = clamp(color, vec3<f32>(0.0), vec3<f32>(1.0));
+    $$ endif
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, 12.92 * c, c <= vec3<f32>(0.0031308));
+}
+$$ endif
+
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
     let vertex = i32(load_s_indices(i32(index)));
@@ -218,14 +343,21 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
         unlit = 1.0;
     }
     $$ endif
+    var varyings: Varyings;
     var normal = vec3<f32>(0.0);
+    $$ if lighting
+    // pygfx's lighting works in world space.
+    let m = s_transforms[object];
+    let world_pos = m * vec4<f32>(load_s_positions(vertex), 1.0);
+    varyings.world_pos = vec3<f32>(world_pos.xyz / world_pos.w);
+    $$ else
+    let m = u_stdinfo.cam_transform * s_transforms[object];
+    $$ endif
     $$ if use_normals
     // The cofactor matrix transforms normals under any affine transform, reflections included.
-    let m = u_stdinfo.cam_transform * s_transforms[object];
     let cofactor = mat3x3<f32>(cross(m[1].xyz, m[2].xyz), cross(m[2].xyz, m[0].xyz), cross(m[0].xyz, m[1].xyz));
     normal = cofactor * load_s_normals(vertex);
     $$ endif
-    var varyings: Varyings;
     varyings.position = vec4<f32>(select(NOWHERE, u_stdinfo.projection_transform * view_pos, visible.x * visible.w > 0.0));
     varyings.view_pos = vec3<f32>(view_pos.xyz);
     varyings.normal = vec3<f32>(normal);
@@ -251,12 +383,53 @@ fn fs_main(varyings: Varyings) -> FragmentOutput {
     if (alpha < 1.0) { discard; }
     $$ endif
     var rgb = varyings.color.rgb;
+    $$ if lighting
+    {
+        // pygfx's own shading, with the scene's lights. Derivatives need
+        // uniform control flow, so this runs for unlit fragments too.
+        let flat_world = cross(dpdy(varyings.world_pos), dpdx(varyings.world_pos));
+        let smooth_world = varyings.normal;
+        var surface_normal = normalize(select(flat_world, smooth_world, dot(smooth_world, smooth_world) > 0.0));
+        let view = select(
+            normalize(u_stdinfo.cam_transform_inv[3].xyz - varyings.world_pos),
+            (u_stdinfo.cam_transform_inv * vec4<f32>(0.0, 0.0, 1.0, 0.0)).xyz,
+            is_orthographic()
+        );
+        // Faces are drawn from both sides, so light the side that faces the camera.
+        surface_normal = select(surface_normal, -surface_normal, dot(surface_normal, view) < 0.0);
+        let normal = surface_normal;
+        let physical_albedo = srgb2physical(rgb);
+        var reflected_light: ReflectedLight = ReflectedLight(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+        var geometry: GeometricContext;
+        geometry.position = varyings.world_pos;
+        geometry.normal = normal;
+        geometry.view_dir = view;
+        $$ if lighting == 'phong'
+        let specular_strength = 1.0;
+        {$ include 'pygfx.light_phong_fragment.wgsl' $}
+        $$ else
+        {$ include 'pygfx.light_pbr_fragment.wgsl' $}
+        $$ endif
+        {$ include 'pygfx.light_punctual.wgsl' $}
+        var irradiance = getAmbientLightIrradiance(u_ambient_light.color.rgb);
+        $$ if USE_IBL is defined
+        irradiance += getIBLIrradiance(normal);
+        $$ endif
+        RE_IndirectDiffuse(irradiance, geometry, material, &reflected_light);
+        $$ if USE_IBL is defined
+        RE_IndirectSpecular(getIBLRadiance(view, normal, material.roughness), getIBLIrradiance(normal), vec3<f32>(0.0), geometry, material, &reflected_light);
+        $$ endif
+        let physical_color = reflected_light.direct_diffuse + reflected_light.direct_specular + reflected_light.indirect_diffuse + reflected_light.indirect_specular;
+        rgb = select(physical_to_display(physical_color), rgb, varyings.unlit != 0.0);
+    }
+    $$ else
     if (u_material.lighted > 0 && varyings.unlit == 0.0) {
         let smooth_normal = varyings.normal;
         let normal = normalize(select(flat_normal, smooth_normal, dot(smooth_normal, smooth_normal) > 0.0));
         let light = select(normalize(-varyings.view_pos), vec3<f32>(0.0, 0.0, 1.0), u_material.orthographic > 0);
         rgb *= max(dot(normal, light), 0.0);
     }
+    $$ endif
     out.color = vec4<f32>(rgb, alpha);
     $$ endif
     return out;
@@ -407,6 +580,87 @@ fn fs_main(varyings: Varyings) -> FragmentOutput {
         )
 
 
+class ShadowCatcherMaterial(gfx.Material):
+    """Darken the ground where the first directional light casts a shadow, and nothing else."""
+
+    uniform_type = dict(gfx.Material.uniform_type, ground="4xf4", shadow_color="4xf4")
+
+    def __init__(self) -> None:
+        super().__init__(alpha_mode="blend", depth_write=False)
+        data: Any = self.uniform_buffer.data
+        data["shadow_color"] = (0.0, 0.0, 0.0, 0.42)
+        self.place((0.0, 0.0, 0.0), 1.0)
+
+    def place(self, center: "tuple[float, float, float]", radius: float) -> None:
+        """Put the ground under the scene, at the height of the center."""
+        data: Any = self.uniform_buffer.data
+        data["ground"] = (*center, radius)
+        self.uniform_buffer.update_full()
+
+
+class ShadowCatcher(gfx.WorldObject):
+    """A ground plane that only shows shadows."""
+
+
+@register_wgpu_render_function(ShadowCatcher, ShadowCatcherMaterial)
+class ShadowCatcherShader(BaseShader):
+    type = "render"
+
+    def get_bindings(self, wobject: ShadowCatcher, shared: Any, scene: Any) -> dict[int, dict[int, Binding]]:
+        bindings = [
+            Binding("u_stdinfo", "buffer/uniform", shared.uniform_buffer),
+            Binding("u_wobject", "buffer/uniform", wobject.uniform_buffer),
+            Binding("u_material", "buffer/uniform", cast("ShadowCatcherMaterial", wobject.material).uniform_buffer),
+        ]
+        group = dict(enumerate(bindings))
+        self.define_bindings(0, group)
+        return {0: group}
+
+    def get_pipeline_info(self, wobject: ShadowCatcher, shared: Any) -> dict[str, Any]:
+        return {"primitive_topology": wgpu.PrimitiveTopology.triangle_list, "cull_mode": wgpu.CullMode.none}
+
+    def get_render_info(self, wobject: ShadowCatcher, shared: Any) -> dict[str, Any]:
+        return {"indices": (6, 1)}
+
+    def get_code(self) -> str:
+        return """
+{$ include 'pygfx.std.wgsl' $}
+{$ include 'pygfx.light_common.wgsl' $}
+{$ include 'pygfx.light_shadow.wgsl' $}
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> Varyings {
+    var corners = array<vec2<f32>, 6>(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, -1.0), vec2(1.0, 1.0), vec2(-1.0, 1.0));
+    let corner = corners[index];
+    let ground = u_material.ground;
+    let world = vec3<f32>(ground.xy + corner * ground.w, ground.z);
+    var varyings: Varyings;
+    varyings.position = vec4<f32>(u_stdinfo.projection_transform * u_stdinfo.cam_transform * vec4<f32>(world, 1.0));
+    varyings.world_pos = vec3<f32>(world);
+    varyings.corner = vec2<f32>(corner);
+    return varyings;
+}
+
+@fragment
+fn fs_main(varyings: Varyings) -> FragmentOutput {
+    var out: FragmentOutput;
+    var lit = 1.0;
+    $$ if num_dir_lights > 0
+    let light = u_directional_lights[0];
+    if (light.cast_shadow != 0) {
+        let coords = light.light_view_proj_matrix * vec4<f32>(varyings.world_pos, 1.0);
+        lit = get_shadow(u_shadow_map_dir_light, u_shadow_sampler, 0, coords, light.shadow_bias);
+    }
+    $$ endif
+    // Fade towards the rim, so the ground has no visible edge.
+    let fade = 1.0 - smoothstep(0.55, 1.0, length(varyings.corner));
+    let color = u_material.shadow_color;
+    out.color = vec4<f32>(color.rgb, color.a * (1.0 - lit) * fade);
+    return out;
+}
+"""
+
+
 class WgpuBatch(BufferManager):
     """Collect drawings like the OpenGL batch, and keep their data in pygfx buffers."""
 
@@ -416,6 +670,8 @@ class WgpuBatch(BufferManager):
         self._transform_data: NDArray[np.float32] = np.empty((0, 4, 4), dtype=np.float32)
         self._settings_data: NDArray[np.float32] = np.empty((0, 12), dtype=np.float32)
         self.measurement_geometry: gfx.Geometry | None = None
+        self._shadow_geometry: gfx.Geometry | None = None
+        self._shadow_dirty = True
 
     @property
     def has_translucent_faces(self) -> bool:
@@ -460,19 +716,50 @@ class WgpuBatch(BufferManager):
                 settings=self._settings_buffer,
             )
 
+    def shadow_geometry(self) -> "gfx.Geometry | None":
+        """The visible opaque faces in world coordinates, for pygfx's shadow pass.
+
+        That pass draws one transform per object, while a batch keeps a transform per drawing.
+        """
+        if not self._shadow_dirty:
+            return self._shadow_geometry
+        self._shadow_dirty = False
+        self._shadow_geometry = None
+        channel = "_frontfaces_data"
+        elements = self.elements.get(channel)
+        if elements is None or not elements.size or channel not in self.positions:
+            return None
+        positions = self.positions[channel].reshape(-1, 3).astype(np.float64)
+        objects = self.object_indices[channel].astype(np.intp)
+        # The transforms are stored transposed, as WGSL reads matrices by column.
+        matrices = self._transform_data[objects].astype(np.float64)
+        world = np.einsum("nji,nj->ni", matrices[:, :3, :3], positions) + matrices[:, 3, :3]
+        visible = self._settings_data[:, 0] * self._settings_data[:, 3] * (self._settings_data[:, _OPACITY] >= 1.0) > 0
+        triangles = elements.reshape(-1, 3)
+        triangles = triangles[visible[objects[triangles[:, 0]]]]
+        if not triangles.size:
+            return None
+        self._shadow_geometry = gfx.Geometry(positions=world.astype(np.float32), indices=triangles.astype(np.uint32))
+        return self._shadow_geometry
+
     def _clear_gpu_buffers(self) -> None:
         self.geometries.clear()
         self.measurement_geometry = None
+        self._shadow_geometry = None
+        self._shadow_dirty = True
 
     def _upload_transform(self, index: int, matrix: "NDArray[np.float32]") -> None:
         self._transform_data[index] = matrix.reshape(4, 4).T
         self._transform_buffer.update_range(index, 1)
+        self._shadow_dirty = True
 
     def _upload_settings(self, index: int, settings: "NDArray[np.float32]") -> None:
         self._settings_data[index] = settings.ravel()
         self._settings_buffer.update_range(index, 1)
+        self._shadow_dirty = True
 
     def _upload_position(self, channel: str, vertex: int, position: tuple[float, float, float]) -> None:
         if (geometry := self.geometries.get(channel)) is not None:
             geometry.positions.data[vertex] = position
             geometry.positions.update_range(vertex, 1)
+            self._shadow_dirty = True

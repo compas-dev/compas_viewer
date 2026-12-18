@@ -94,6 +94,25 @@ def _viewport_contract(report: Path) -> None:
     state.set("renderer.rendermode", "shaded")
     display.set_selected(())
 
+    # The pygfx and realistic looks light faces with pygfx's own shading. Picking stays the same.
+    looks = {}
+    for mode in ("lighted", "pygfx", "realistic"):
+        state.set("renderer.rendermode", mode)
+        looks[mode] = viewport.grabFramebuffer()
+        assert pick(3, 0, 0.5) is box, mode
+    assert looks["lighted"] != looks["pygfx"] != looks["realistic"] != looks["lighted"]
+    # The key light comes from the upper left of the camera, so the box's shadow falls to its lower right.
+    viewport.backgroundcolor = Color.white()
+    image, scale = viewport.grabFramebuffer(), viewport.devicePixelRatioF()
+    viewport.backgroundcolor = Color.black()
+
+    def brightness(point: tuple[float, float, float]) -> int:
+        x, y = pixel(Point(*point))
+        return sum(image.pixelColor(round(x * scale), round(y * scale)).getRgb()[:3])
+
+    assert brightness((3.8, -0.6, -0.5)) < brightness((3.8, 1.5, -0.5)) - 30
+    state.set("renderer.rendermode", "shaded")
+
     # Moving or hiding an object updates its row, not the batch.
     batch = viewport._buffers[display._source]
     box.transformation = Translation.from_vector([0, 2, 0])

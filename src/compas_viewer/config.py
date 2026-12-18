@@ -402,7 +402,7 @@ class RendererConfig(ConfigBase):
     gridsize: tuple[float, int, float, int] = field(default_factory=lambda: (10.0, 10, 10.0, 10))
     gridcolor: Color = field(default_factory=lambda: Color(0.7, 0.7, 0.7))
     ghostopacity: float = 0.7
-    rendermode: Literal["ghosted", "shaded", "lighted", "wireframe"] = "shaded"
+    rendermode: Literal["ghosted", "shaded", "lighted", "wireframe", "pygfx", "realistic"] = "shaded"
     view: Literal["perspective", "front", "right", "top", "ortho"] = "perspective"
     backgroundcolor: Color | None = None
     selectioncolor: Color = field(default_factory=lambda: Color(1.0, 1.0, 0.0, 1.0))
@@ -423,7 +423,7 @@ class RendererConfig(ConfigBase):
         _require_int(f"{path}.gridsize[3]", ny, positive=True)
         _require_color(f"{path}.gridcolor", self.gridcolor)
         _require_number(f"{path}.ghostopacity", self.ghostopacity, minimum=0.0, maximum=1.0)
-        _require_choice(f"{path}.rendermode", self.rendermode, {"ghosted", "lighted", "shaded", "wireframe"})
+        _require_choice(f"{path}.rendermode", self.rendermode, {"ghosted", "lighted", "shaded", "wireframe", "pygfx", "realistic"})
         _require_choice(f"{path}.view", self.view, {"front", "ortho", "perspective", "right", "top"})
         if self.backgroundcolor is not None:
             _require_color(f"{path}.backgroundcolor", self.backgroundcolor)

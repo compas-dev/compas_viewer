@@ -32,7 +32,10 @@ from ._wgpu_batch import BatchObject
 from ._wgpu_batch import FaceMaterial
 from ._wgpu_batch import LineMaterial
 from ._wgpu_batch import PointMaterial
+from ._wgpu_batch import ShadowCatcher
+from ._wgpu_batch import ShadowCatcherMaterial
 from ._wgpu_batch import WgpuBatch
+from ._wgpu_batch import studio_environment
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -44,6 +47,10 @@ if TYPE_CHECKING:
 
     from compas_viewer.config import RendererConfig
     from compas_viewer.state import ViewerState
+
+
+# The render modes that light faces with pygfx's own shading, and its lighting model for each.
+_LIGHTING = {"pygfx": "phong", "realistic": "pbr"}
 
 
 def _present_method() -> str:
@@ -100,11 +107,12 @@ class _BatchObjects:
     """The pygfx objects that draw one batch, grouped by when they are shown."""
 
     batch: WgpuBatch
-    all: list[BatchObject] = field(default_factory=list)
+    all: list[gfx.WorldObject] = field(default_factory=list)
     opaque_faces: list[BatchObject] = field(default_factory=list)
     translucent_faces: list[BatchObject] = field(default_factory=list)
     pick_faces: list[BatchObject] = field(default_factory=list)
     measurement: list[BatchObject] = field(default_factory=list)
+    shadow: gfx.Mesh | None = None
 
 
 class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncompatibleMethodOverride]
@@ -125,6 +133,9 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
     selection_box_released = Signal(QPoint, QPoint)
     camera_changed = Signal()
     frameSwapped = Signal()
+
+    #: The render modes this viewport draws: OpenGL's, then pygfx's own look and a realistic one.
+    render_modes = ("shaded", "lighted", "ghosted", "wireframe", "pygfx", "realistic")
 
     def __init__(
         self,
@@ -161,6 +172,8 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
 
         self._opaque_faces = FaceMaterial()
         self._translucent_faces = FaceMaterial(translucent=True)
+        # The realistic look reflects a studio, as well as being lit by it.
+        self._opaque_faces.env_map = self._translucent_faces.env_map = studio_environment()
         self._lines = LineMaterial(alpha_mode="auto")
         self._points = PointMaterial(alpha_mode="auto")
         self._grid_lines = LineMaterial(alpha_mode="blend", depth_write=False)
@@ -174,8 +187,34 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
         self._background = gfx.BackgroundMaterial("#000")
         self._display_root = gfx.Scene()
         self._display_root.add(gfx.Background(None, self._background))
+        # Lights for the pygfx and realistic render modes. They follow the camera, see `_sync_lights`.
+        # The pygfx look is pygfx's usual setup: its default ambient light and a headlight.
+        self._headlight = gfx.DirectionalLight()
+        self._pygfx_lights = gfx.Group(visible=False)
+        self._pygfx_lights.add(gfx.AmbientLight(), self._headlight)
+        # The realistic look has a key light from the upper left and a fill light from the right.
+        self._key_light = gfx.DirectionalLight(cast_shadow=True)
+        self._fill_light = gfx.DirectionalLight()
+        self._key_light.intensity, self._fill_light.intensity = 1.8, 0.35
+        shadow = self._key_light.shadow
+        assert shadow is not None
+        # COMPAS scenes are full of open surfaces, which only cast shadows without culling.
+        shadow.cull_mode = "none"
+        shadow.bias = 0.003
+        self._key_shadow = shadow
+        self._realistic_lights = gfx.Group(visible=False)
+        # The studio environment gives the soft light, so there is no ambient light.
+        self._realistic_lights.add(self._key_light, self._fill_light)
+        # The key light's shadows fall on the scene and on a ground that shows nothing else.
+        self._ground_material = ShadowCatcherMaterial()
+        self._ground = ShadowCatcher(None, self._ground_material)
+        self._shadow_casters = gfx.Group()
+        self._realistic_lights.add(self._ground, self._shadow_casters)
+        self._shadow_caster_material = gfx.MeshBasicMaterial(opacity=0.0, alpha_mode="blend", depth_write=False)
+        self._display_root.add(self._pygfx_lights, self._realistic_lights)
         self._pick_root = gfx.Scene()
         self._groups: dict[Hashable, _BatchObjects] = {}
+        self._shadow_bounds: tuple[NDArray[np.float64], float] = (np.zeros(3), 1.0)
         self._grid: gfx.WorldObject | None = None
         self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
         self.request_draw(self._render_to_canvas)
@@ -309,6 +348,14 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
                 lighted=mode == "lighted",
                 orthographic=self.view != "perspective",
             )
+        lighting = _LIGHTING.get(mode, "")
+        self._opaque_faces.lighting = self._translucent_faces.lighting = lighting
+        self._pygfx_lights.visible = mode == "pygfx"
+        self._realistic_lights.visible = mode == "realistic"
+        if mode == "realistic":
+            self._sync_shadows()
+        if lighting:
+            self._sync_lights()
         for group in self._groups.values():
             for obj in group.opaque_faces:
                 obj.visible = mode not in {"wireframe", "ghosted"}
@@ -319,6 +366,49 @@ class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncomp
         if self._background.color_bottom_left != background:
             self._background.set_colors(background)
         self._sync_grid(config)
+
+    def _sync_shadows(self) -> None:
+        """Keep a world-space copy of each batch's opaque faces for the shadow pass, and fit the ground."""
+        lower, upper = np.full(3, np.inf), np.full(3, -np.inf)
+        for group in self._groups.values():
+            geometry = group.batch.shadow_geometry()
+            if group.shadow is not None and group.shadow.geometry is not geometry:
+                self._shadow_casters.remove(group.shadow)
+                group.all.remove(group.shadow)
+                group.shadow = None
+            if geometry is None:
+                continue
+            if group.shadow is None:
+                group.shadow = gfx.Mesh(geometry, self._shadow_caster_material)
+                group.shadow.cast_shadow = True
+                self._shadow_casters.add(group.shadow)
+                group.all.append(group.shadow)
+            positions = geometry.positions.data
+            lower, upper = np.minimum(lower, positions.min(axis=0)), np.maximum(upper, positions.max(axis=0))
+        if not np.isfinite(lower).all():
+            self._ground.visible = False
+            return
+        center = (lower + upper) / 2
+        radius = max(float(np.linalg.norm(upper - lower)) / 2, 1e-3)
+        self._shadow_bounds = (center, radius)
+        self._ground.visible = True
+        # Objects usually stand on the XY plane; the ground goes there, or under the lowest object.
+        self._ground_material.place((float(center[0]), float(center[1]), min(0.0, float(lower[2]))), 4.0 * radius)
+
+    def _sync_lights(self) -> None:
+        """Point the headlight along the view, the key light from above left and the fill light opposite."""
+        view = self.camera.viewworld()
+        right, up, back = (np.asarray(view[i][:3], dtype=np.float64) for i in range(3))
+        directions = ((self._headlight, back), (self._key_light, back + 0.6 * up - 0.7 * right), (self._fill_light, 0.5 * back - 0.2 * up + right))
+        center, radius = self._shadow_bounds
+        for light, direction in directions:
+            # A directional light shines from its position towards its target.
+            light.target.local.position = center
+            light.local.position = center + 2.0 * radius * direction / np.linalg.norm(direction)
+        # The key light's shadow camera covers the scene and the ground around it.
+        shadow_camera = self._key_shadow.camera
+        shadow_camera.width = shadow_camera.height = 2.4 * radius
+        shadow_camera.depth_range = (0.01 * radius, 4.0 * radius)
 
     def _sync_grid(self, config: "RendererConfig | None") -> None:
         if config is None or not config.show_grid:

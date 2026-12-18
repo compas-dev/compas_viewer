@@ -38,7 +38,8 @@ class DisplaySetting(Container):
             self._state_controls[path] = control
             self.add(control)
 
-        add_state_control("renderer.rendermode", ChoiceEdit(self.renderer, "rendermode", ["shaded", "lighted", "ghosted", "wireframe"], title="Render Mode"))
+        modes = list(getattr(self.renderer, "render_modes", ("shaded", "lighted", "ghosted", "wireframe")))
+        add_state_control("renderer.rendermode", ChoiceEdit(self.renderer, "rendermode", modes, title="Render Mode"))
         add_state_control("renderer.view", ChoiceEdit(self.renderer, "view", ["perspective", "top", "front", "right", "ortho"], title="View"))
         add_state_control("renderer.backgroundcolor", ColorPicker(self.renderer, "backgroundcolor", title="Background", action=notify("renderer.backgroundcolor")))
         add_state_control("renderer.selectioncolor", ColorPicker(renderer_config, "selectioncolor", title="Selection", action=notify("renderer.selectioncolor")))

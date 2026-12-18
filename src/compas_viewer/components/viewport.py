@@ -254,7 +254,7 @@ class _ViewControl(QWidget, Base):
         self._actions: dict[str, dict[str, QAction]] = {}
         self._add_group("View", "renderer.view", "viewer.change_view", self._VIEWS)
         self._menu.addSeparator()
-        self._add_group("View Mode", "renderer.rendermode", "viewer.change_rendermode", self._RENDER_MODES)
+        self._add_group("View Mode", "renderer.rendermode", "viewer.change_rendermode", getattr(renderer, "render_modes", self._RENDER_MODES))
         self._menu.aboutToHide.connect(self._request_renderer_focus)
         self.viewer.state.changed.connect(self._on_state_changed)
 

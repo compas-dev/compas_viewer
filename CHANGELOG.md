@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   yet, and overlapping translucent objects are blended approximately.
   On macOS and Windows it presents frames straight to the widget's window
   through rendercanvas; on Linux it copies them, as rendercanvas does by default.
+* Added the `pygfx` and `realistic` render modes to the wgpu viewport. `pygfx` lights
+  faces with pygfx's own Blinn-Phong shading in linear light, as pygfx draws out of the
+  box. `realistic` uses pygfx's physically based shading with a studio environment, a
+  key light with shadows on the ground, and tone mapping. The OpenGL viewports do not
+  list these modes, and draw them as `lighted` if they are set.
 
 ### Changed
 

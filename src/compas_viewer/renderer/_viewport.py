@@ -599,7 +599,8 @@ class Viewport(ViewportBase, QOpenGLWidget):
         projection = self.camera.projection(width, height)
         view = self.camera.viewworld()
         model, points, lines = self._shaders
-        mode = self.rendermode
+        # OpenGL has neither pygfx look; light them as in lighted mode.
+        mode = "lighted" if self.rendermode in {"pygfx", "realistic"} else self.rendermode
         renderer_config = self._state.config.renderer if self._state is not None else None
         opacity = renderer_config.ghostopacity if not is_instance and mode == "ghosted" and renderer_config is not None else 1.0
         selection_color = renderer_config.selectioncolor if renderer_config is not None else Color.yellow()
