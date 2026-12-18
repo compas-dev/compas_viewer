@@ -118,8 +118,10 @@ def _viewport_contract(report: Path) -> None:
 def _viewer_contract(report: Path) -> None:
     """Select, edit and export in the complete Viewer, then close its window."""
     from PySide6.QtCore import QPoint
+    from PySide6.QtCore import QRect
     from PySide6.QtCore import Qt
     from PySide6.QtCore import QTimer
+    from PySide6.QtGui import QImage
     from PySide6.QtTest import QTest
 
     from compas.geometry import Box
@@ -127,6 +129,7 @@ def _viewer_contract(report: Path) -> None:
     from compas_viewer import Viewer
     from compas_viewer.commands import delete_selected
     from compas_viewer.renderer._wgpu_viewport import WgpuViewport
+    from compas_viewer.renderer._wgpu_viewport import _present_method
 
     viewer = Viewer(_standalone_viewport=True, _viewport_backend="wgpu")
     box = viewer.scene.add(Box(2, 2, 2))
@@ -147,6 +150,16 @@ def _viewer_contract(report: Path) -> None:
             assert projected is not None
             QTest.mouseClick(viewport, Qt.MouseButton.LeftButton, pos=QPoint(round(projected.x), round(projected.y)))
             selected.extend(viewer.state.selection.guids)
+            # The selection rectangle covers the dragged area, wherever it is parented.
+            start, end = QPoint(40, 30), QPoint(140, 90)
+            QTest.mousePress(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier, start)
+            QTest.mouseMove(viewport, end)
+            box_widget = viewport._selection_box
+            assert box_widget.isVisible()
+            corner = box_widget.mapTo(viewport.window(), QPoint(0, 0)) - viewport.mapTo(viewport.window(), QPoint(0, 0))
+            assert QRect(corner, box_widget.size()) == QRect(start, end).normalized()
+            QTest.mouseRelease(viewport, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier, end)
+            viewer.state.selection.replace(())
             # A taller box in front of the first is drawn, then deleted.
             tower = viewer.scene.add(Box(1, 1, 6))
             assert pick() is tower
@@ -154,6 +167,11 @@ def _viewer_contract(report: Path) -> None:
             delete_selected(viewer)
             assert pick() is box
             assert not viewport.grabFramebuffer().isNull()
+            if _present_method() == "bitmap":
+                # What reaches the screen matches the offscreen render, colors included.
+                viewport.force_draw()
+                presented = viewport.grab().toImage().convertToFormat(QImage.Format.Format_RGB32)
+                assert presented == viewport.grabFramebuffer()
             viewer.scene.clear()
             QTest.qWait(50)
             edited.append(True)
@@ -167,16 +185,19 @@ def _viewer_contract(report: Path) -> None:
     report.write_text(json.dumps({"status": "passed"}))
 
 
-@pytest.mark.parametrize("contract", ["viewport", "viewer"])
-def test_wgpu_viewport(tmp_path, contract):
+@pytest.mark.parametrize(("contract", "present"), [("viewport", None), ("viewer", None), ("viewer", "screen")])
+def test_wgpu_viewport(tmp_path, contract, present):
     from wgpu import gpu
 
     if not gpu.enumerate_adapters_sync():
         pytest.skip("No wgpu adapter is available")
+    if present == "screen" and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        pytest.skip("The offscreen Qt platform has no native windows to present to")
     report = tmp_path / "wgpu-viewport.json"
-    result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), contract, str(report)], cwd=tmp_path, env=os.environ.copy(), capture_output=True, text=True, timeout=90, check=False
-    )
+    env = os.environ.copy()
+    if present is not None:
+        env["COMPAS_VIEWER_WGPU_PRESENT"] = present
+    result = subprocess.run([sys.executable, str(Path(__file__).resolve()), contract, str(report)], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=90, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(report.read_text()) == {"status": "passed"}
 

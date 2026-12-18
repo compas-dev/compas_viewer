@@ -7,6 +7,7 @@ from math import floor
 from math import radians
 from math import tan
 from typing import TYPE_CHECKING
+from typing import Any
 from typing import cast
 
 import numpy as np
@@ -115,8 +116,9 @@ class ViewportBase(_Widget):
         state: "ViewerState | None" = None,
         _automatic_background: "Callable[[], Color] | None" = None,
         _preview_startup: bool = True,
+        **widget_options: Any,
     ) -> None:
-        super().__init__()
+        super().__init__(**widget_options)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self._selection_box_start: QPoint | None = None
@@ -329,8 +331,13 @@ class ViewportBase(_Widget):
     def mouseMoveEvent(self, event: "QMouseEvent") -> None:
         """Navigate the camera, update the selection rectangle, or deliver hover."""
         if self._selection_box_start is not None:
-            self._selection_box.setGeometry(QRect(self._selection_box_start, event.position().toPoint()).normalized())
-            self._selection_box.show()
+            box = self._selection_box
+            area = QRect(self._selection_box_start, event.position().toPoint()).normalized()
+            if (parent := box.parentWidget()) is not None and parent is not self:
+                area.translate(self.mapTo(parent, QPoint(0, 0)))
+            box.setGeometry(area)
+            box.show()
+            box.raise_()
             event.accept()
         elif (previous := self._navigation_position) is not None and event.buttons() & self._NAVIGATION_BUTTONS:
             self._navigation_position = event.position()

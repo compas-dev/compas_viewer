@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which is installed separately. It draws faces, edges, points and the grid,
   and supports selection, picking and snapping. World annotations are not drawn
   yet, and overlapping translucent objects are blended approximately.
+  On macOS and Windows it presents frames straight to the widget's window
+  through rendercanvas; on Linux it copies them, as rendercanvas does by default.
 
 ### Changed
 

@@ -1,5 +1,9 @@
 """Standalone Qt viewport that draws with wgpu, through pygfx."""
 
+import atexit
+import os
+import sys
+import weakref
 from dataclasses import dataclass
 from dataclasses import field
 from typing import TYPE_CHECKING
@@ -8,14 +12,16 @@ from typing import cast
 import numpy as np
 import pygfx as gfx
 import wgpu
+from pygfx.renderers.wgpu import get_shared
 from pygfx.renderers.wgpu.engine.update import ensure_wgpu_object
 from PySide6.QtCore import QPoint
 from PySide6.QtCore import QRect
 from PySide6.QtCore import Qt
+from PySide6.QtCore import QTimer
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QImage
-from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QWidget
+from rendercanvas import BaseRenderCanvas
+from rendercanvas.qt import QRenderWidget
 
 from compas.colors import Color
 from compas_viewer.scene.gridobject import GridObject
@@ -34,10 +40,40 @@ if TYPE_CHECKING:
 
     from numpy.typing import NDArray
     from PySide6.QtGui import QCloseEvent
-    from PySide6.QtGui import QPaintEvent
+    from PySide6.QtGui import QShowEvent
 
     from compas_viewer.config import RendererConfig
     from compas_viewer.state import ViewerState
+
+
+def _present_method() -> str:
+    """Choose how frames reach the screen.
+
+    Presenting to the widget's native window avoids downloading every frame.
+    rendercanvas defaults Qt to copying a bitmap because presenting to screen
+    is unreliable on Linux (Wayland, surface handles), so Linux keeps that.
+    ``COMPAS_VIEWER_WGPU_PRESENT`` overrides the choice.
+    """
+    method = os.environ.get("COMPAS_VIEWER_WGPU_PRESENT")
+    if method in {"screen", "bitmap"}:
+        return method
+    return "bitmap" if sys.platform.startswith("linux") else "screen"
+
+
+_live_viewports: "weakref.WeakSet[WgpuViewport]" = weakref.WeakSet()
+
+
+@atexit.register
+def _release_live_viewports() -> None:
+    """Close viewports that were never closed, while Python is still alive.
+
+    A rendercanvas widget that is not closed leaves Qt events holding Python
+    objects, which Qt destroys after the interpreter has finalized: Python
+    crashes or hangs on exit.
+    """
+    for viewport in tuple(_live_viewports):
+        viewport._release_gl()
+
 
 # OpenGL clip space has depths from -w to w, WebGPU from 0 to w.
 _CLIP_DEPTH = np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0.5, 0.5], [0, 0, 0, 1]], dtype=np.float64)
@@ -71,11 +107,13 @@ class _BatchObjects:
     measurement: list[BatchObject] = field(default_factory=list)
 
 
-class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatibleMethodOverride]
+class WgpuViewport(ViewportBase, QRenderWidget):  # pyright: ignore[reportIncompatibleMethodOverride]
     """Display batches with wgpu instead of OpenGL.
 
-    Each Qt paint event renders offscreen and paints the image, so overlays
-    compose with the scene and Qt alone decides when to draw.
+    Frames are presented through rendercanvas's Qt widget, straight to the
+    widget's native window where the platform allows it (see `_present_method`).
+    Picking, snapping and grabbing render offscreen, since they need pixels
+    on the CPU anyway.
 
     World annotations, and the priority of point markers over line ends, are
     not drawn yet.
@@ -96,10 +134,24 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
         _automatic_background: "Callable[[], Color] | None" = None,
         _preview_startup: bool = True,
     ) -> None:
-        super().__init__(lighted=lighted, state=state, _automatic_background=_automatic_background, _preview_startup=_preview_startup)
-        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
+        present_method = _present_method()
+        super().__init__(
+            lighted=lighted,
+            state=state,
+            _automatic_background=_automatic_background,
+            _preview_startup=_preview_startup,
+            present_method=present_method,
+            update_mode="ondemand",
+            # rendercanvas caps on-demand drawing at 30 fps; leave pacing to vsync.
+            max_fps=1000,
+            vsync=True,
+        )
+        self._presents_to_screen = present_method == "screen"
+        # The viewer owns the viewport's lifetime, not Qt.
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, False)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self._released = False
+        self._screen_renderer: gfx.WgpuRenderer | None = None
         self._renderer: gfx.WgpuRenderer | None = None
         self._renderer_size = (0, 0)
         self._target: gfx.Texture | None = None
@@ -126,6 +178,8 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
         self._groups: dict[Hashable, _BatchObjects] = {}
         self._grid: gfx.WorldObject | None = None
         self._grid_settings: tuple[str, tuple[float, int, float, int], bool, tuple[float, float, float, float]] | None = None
+        self.request_draw(self._render_to_canvas)
+        _live_viewports.add(self)
 
     def isValid(self) -> bool:
         """Return whether the viewport can draw."""
@@ -135,14 +189,36 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
         """Render the current view to an image in physical pixels."""
         return self._render_image().convertToFormat(QImage.Format.Format_RGB32)
 
-    def paintEvent(self, event: "QPaintEvent") -> None:
-        """Render and paint the scene, then let overlays follow it."""
-        if self._released:
+    def showEvent(self, event: "QShowEvent") -> None:
+        """Create the canvas renderer once the widget has a window to draw in."""
+        if self._screen_renderer is None and not self._released:
+            self._screen_renderer = renderer = gfx.WgpuRenderer(self, pixel_scale=1, enable_events=False)
+            # Our shaders write display values, like OpenGL does, see `_wgpu_batch`.
+            # So the output must not be encoded to sRGB a second time.
+            context = cast("wgpu.GPUCanvasContext", self.get_context("wgpu"))
+            shared = get_shared()
+            assert shared is not None
+            target_format = context.get_preferred_format(cast("wgpu.GPUAdapter", shared.adapter))
+            if target_format.endswith("-srgb"):
+                context.configure(device=renderer.device, format=target_format.removesuffix("-srgb"))
+            else:
+                renderer.gamma_correction = 2.2  # undo pygfx's fallback encoding
+        parent = self.parentWidget()
+        if self._presents_to_screen and parent is not None and self._selection_box.parentWidget() is self:
+            # macOS paints no child widgets over a natively presented surface,
+            # so the selection rectangle is drawn by the parent instead.
+            self._selection_box.setParent(parent)
+        super().showEvent(event)
+
+    def _render_to_canvas(self) -> None:
+        """Render the scene to the canvas; rendercanvas presents it."""
+        if self._released or self._screen_renderer is None:
             return
-        painter = QPainter(self)
-        painter.drawImage(self.rect(), self._render_image())
-        painter.end()
-        self.frameSwapped.emit()
+        self._sync_scene()
+        self._sync_display()
+        self._screen_renderer.render(self._display_root, self._gfx_camera)
+        # Overlays are repainted after the scene, as after an OpenGL swap.
+        QTimer.singleShot(0, self.frameSwapped.emit)
 
     def closeEvent(self, event: "QCloseEvent") -> None:
         """Release the viewport's GPU resources."""
@@ -315,7 +391,10 @@ class WgpuViewport(ViewportBase, QWidget):  # pyright: ignore[reportIncompatible
         if self._released:
             return
         self._released = True
-        self._renderer = self._pick_renderer = None
+        self._screen_renderer = self._renderer = self._pick_renderer = None
+        # Closing the canvas stops rendercanvas's scheduler, whose queued calls
+        # would otherwise outlive the interpreter and crash it on exit.
+        BaseRenderCanvas.close(self)
         self._groups.clear()
         self._display_root.clear()
         self._pick_root.clear()
